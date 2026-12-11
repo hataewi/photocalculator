@@ -496,6 +496,7 @@ private fun ControlPanel(
                 selectedIndex = Stops.shutters.indexOf(state.shutter).coerceAtLeast(0),
                 onSelected = { session.setShutter(Stops.shutters[it]) },
                 animate = state.freeParam == Param.SHUTTER,
+                onTouch = { session.touchDrum(Param.SHUTTER) },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             VerticalRule()
@@ -504,6 +505,7 @@ private fun ControlPanel(
                 selectedIndex = Stops.apertures.indexOf(state.aperture).coerceAtLeast(0),
                 onSelected = { session.setAperture(Stops.apertures[it]) },
                 animate = state.freeParam == Param.APERTURE,
+                onTouch = { session.touchDrum(Param.APERTURE) },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             VerticalRule()
@@ -512,6 +514,7 @@ private fun ControlPanel(
                 selectedIndex = Stops.isos.indexOf(state.iso).coerceAtLeast(0),
                 onSelected = { session.setIso(Stops.isos[it]) },
                 animate = state.freeParam == Param.ISO,
+                onTouch = { session.touchDrum(Param.ISO) },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }

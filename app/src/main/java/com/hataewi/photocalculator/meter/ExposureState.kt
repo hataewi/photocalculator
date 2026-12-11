@@ -12,17 +12,18 @@ enum class MeterMode { CAMERA, AMBIENT, MANUAL }
  * Immutable exposure state.
  *
  * Exactly one parameter is [freeParam] and gets solved from the measured EV; the
- * other two keep the values the user set. [lastRotated] remembers which drum the
- * user touched most recently, so that turning the free drum hands the free slot
- * back to the previous one - the same way a mechanical exposure calculator
- * rotates its discs.
+ * other two keep the values the user set. [recency] remembers the order in which
+ * the drums were last touched: when the free drum is turned, the drum that has not
+ * been turned for the longest time takes over the free slot - the same way a
+ * mechanical exposure calculator rotates its discs.
  */
 data class ExposureState(
     val aperture: Float = 2.8f,
     val shutter: Double = 1.0 / 125.0,
     val iso: Int = 100,
     val freeParam: Param = Param.SHUTTER,
-    val lastRotated: Param = Param.ISO,
+    /** Most recently touched first; always contains all three parameters. */
+    val recency: List<Param> = listOf(Param.APERTURE, Param.ISO, Param.SHUTTER),
     val mode: MeterMode = MeterMode.CAMERA,
     val baseIso: Int = 100,
     val measuredEv100: Double? = null,
@@ -56,37 +57,48 @@ data class ExposureState(
 
     fun withIso(value: Int): ExposureState = rotated(Param.ISO) { copy(iso = value) }
 
+    /**
+     * The user put a finger on [param]. A computed drum becomes fixed immediately,
+     * even before the value changes, and the drum that has not been turned for the
+     * longest time starts being computed.
+     */
+    fun touched(param: Param): ExposureState {
+        val order = touchedOrder(param)
+        val wasFree = freeParam == param
+        return if (wasFree) copy(freeParam = order.last(), recency = order) else copy(recency = order)
+    }
+
     /** Hand the free slot to [param]; the drum that was free becomes fixed. */
     fun selectFree(param: Param): ExposureState =
         if (freeParam == param) {
             this
         } else {
-            copy(freeParam = param, lastRotated = freeParam)
+            copy(freeParam = param, recency = touchedOrder(param))
         }
 
     fun withMode(mode: MeterMode): ExposureState =
         copy(
             mode = mode,
             freeParam = Param.SHUTTER,
-            lastRotated = Param.ISO,
+            recency = DEFAULT_RECENCY,
             measuredEv100 = null,
         )
 
     /**
      * Turning [param] fixes it at the chosen value. If it was the free drum, the
-     * drum touched before it takes over the free slot.
+     * least recently turned drum takes over the free slot.
      */
     private inline fun rotated(param: Param, update: ExposureState.() -> ExposureState): ExposureState {
         val wasFree = freeParam == param
         val updated = update()
-        if (!wasFree) return updated.copy(lastRotated = param)
+        val order = touchedOrder(param)
+        return if (wasFree) updated.copy(freeParam = order.last(), recency = order) else updated.copy(recency = order)
+    }
 
-        val newFree = if (lastRotated == param) {
-            locked.firstOrNull { it != param } ?: Param.SHUTTER
-        } else {
-            lastRotated
-        }
-        return updated.copy(freeParam = newFree, lastRotated = param)
+    private fun touchedOrder(param: Param): List<Param> = listOf(param) + recency.filter { it != param }
+
+    companion object {
+        val DEFAULT_RECENCY = listOf(Param.APERTURE, Param.ISO, Param.SHUTTER)
     }
 }
 

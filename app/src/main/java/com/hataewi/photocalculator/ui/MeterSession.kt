@@ -156,6 +156,16 @@ class MeterSession(
     }
 
     /**
+     * A finger touched a drum. If it was the computed drum, it becomes fixed at once
+     * and the least recently turned drum starts being computed.
+     */
+    fun touchDrum(param: Param) {
+        val wasFree = exposure.freeParam == param
+        exposure = exposure.touched(param)
+        if (wasFree) recompute(force = true)
+    }
+
+    /**
      * Turning a drum fixes it at the chosen value. If it was the free drum, the
      * drum turned before it takes over the free slot and spins to the new value.
      */
@@ -169,7 +179,7 @@ class MeterSession(
     fun clearLocks() {
         exposure = exposure.copy(
             freeParam = Param.SHUTTER,
-            lastRotated = Param.ISO,
+            recency = ExposureState.DEFAULT_RECENCY,
             iso = Stops.closestIso(prefs.baseIso),
         )
         recompute(force = true)

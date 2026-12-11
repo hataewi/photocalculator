@@ -21,10 +21,10 @@ class ExposureRulesTest {
     }
 
     @Test
-    fun `turning the free shutter fixes it and frees the previous drum`() {
+    fun `turning the free shutter fixes it and frees the least recently turned drum`() {
         val turned = base.withShutter(1.0 / 250.0)
         assertEquals(Param.ISO, turned.freeParam)
-        assertEquals(Param.SHUTTER, turned.lastRotated)
+        assertEquals(listOf(Param.SHUTTER, Param.APERTURE, Param.ISO), turned.recency)
 
         val solved = ExposureRules.applyMeasurement(turned, 12.0).copy(measuredEv100 = 12.0)
         assertEquals(1.0 / 250.0, solved.shutter, 1e-9)
@@ -37,7 +37,7 @@ class ExposureRulesTest {
     fun `turning a fixed drum keeps the free drum free`() {
         val turned = base.withAperture(8f)
         assertEquals(Param.SHUTTER, turned.freeParam)
-        assertEquals(Param.APERTURE, turned.lastRotated)
+        assertEquals(Param.APERTURE, turned.recency.first())
 
         val solved = ExposureRules.applyMeasurement(turned, 12.0).copy(measuredEv100 = 12.0)
         assertEquals(8f, solved.aperture, 1e-6f)
@@ -45,10 +45,25 @@ class ExposureRulesTest {
     }
 
     @Test
+    fun `touching the computed drum fixes it immediately`() {
+        val touched = base.touched(Param.SHUTTER)
+        assertEquals(1.0 / 125.0, touched.shutter, 1e-9)
+        assertEquals(Param.ISO, touched.freeParam)
+        assertEquals(listOf(Param.SHUTTER, Param.APERTURE, Param.ISO), touched.recency)
+    }
+
+    @Test
+    fun `touching a fixed drum only updates the rotation history`() {
+        val touched = base.touched(Param.APERTURE)
+        assertEquals(Param.SHUTTER, touched.freeParam)
+        assertEquals(listOf(Param.APERTURE, Param.ISO, Param.SHUTTER), touched.recency)
+    }
+
+    @Test
     fun `selecting a drum hands it the free slot`() {
         val state = base.selectFree(Param.ISO)
         assertEquals(Param.ISO, state.freeParam)
-        assertEquals(Param.SHUTTER, state.lastRotated)
+        assertEquals(listOf(Param.ISO, Param.APERTURE, Param.SHUTTER), state.recency)
 
         val solved = ExposureRules.applyMeasurement(state, 12.0).copy(measuredEv100 = 12.0)
         assertEquals(1.0 / 125.0, solved.shutter, 1e-9)
@@ -57,17 +72,15 @@ class ExposureRulesTest {
     }
 
     @Test
-    fun `the free slot follows the rotation order`() {
-        val first = base.withShutter(1.0 / 60.0)
-        assertEquals(Param.ISO, first.freeParam)
+    fun `the free slot goes to the drum untouched for the longest time`() {
+        val afterShutter = base.withShutter(1.0 / 250.0)
+        assertEquals(Param.ISO, afterShutter.freeParam)
 
-        val second = first.withIso(400)
-        assertEquals(Param.SHUTTER, second.freeParam)
-        assertEquals(Param.ISO, second.lastRotated)
+        val afterIso = afterShutter.withIso(400)
+        assertEquals(Param.APERTURE, afterIso.freeParam)
 
-        val third = second.withShutter(1.0 / 250.0)
-        assertEquals(Param.ISO, third.freeParam)
-        assertEquals(Param.SHUTTER, third.lastRotated)
+        val afterAperture = afterIso.withAperture(2.0f)
+        assertEquals(Param.SHUTTER, afterAperture.freeParam)
     }
 
     @Test
@@ -82,7 +95,7 @@ class ExposureRulesTest {
         val state = base.withIso(400).selectFree(Param.APERTURE)
         val switched = state.withMode(MeterMode.CAMERA)
         assertEquals(Param.SHUTTER, switched.freeParam)
-        assertEquals(Param.ISO, switched.lastRotated)
+        assertEquals(ExposureState.DEFAULT_RECENCY, switched.recency)
         assertEquals(null, switched.measuredEv100)
     }
 

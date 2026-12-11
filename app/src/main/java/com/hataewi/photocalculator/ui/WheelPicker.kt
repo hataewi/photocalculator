@@ -52,6 +52,7 @@ fun WheelPicker(
     onSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     animate: Boolean = false,
+    onTouch: (() -> Unit)? = null,
     itemHeight: Dp = 38.dp,
     visibleItems: Int = 5,
     selectedColor: Color = Color.White,
@@ -97,6 +98,9 @@ fun WheelPicker(
             .pointerInput(labels.size) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+                    // A single touch is enough to fix a computed drum and free the
+                    // least recently turned one; the drag then adjusts the value.
+                    onTouch?.invoke()
                     dragging = true
                     var moved = false
                     var pressed = true

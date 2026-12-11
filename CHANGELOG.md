@@ -17,8 +17,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - The reset action moved into the settings sheet.
 - The wheels now behave like a mechanical exposure calculator: exactly two drums
   hold the values you set and the third is computed from the measured EV. Turning
-  the computed drum fixes it and hands the free slot back to the drum you turned
-  before, which then spins to the matching value.
+  the computed drum fixes it and hands the free slot to the drum that has not been
+  turned for the longest time, which then spins to the matching value.
+- A single touch on a computed drum fixes it immediately, before the value changes.
 - Tapping a drum header moves the free slot there directly.
 - The computed drum only moves when the solved stop changes, so it tracks the
   meter without jitter between neighbouring values.
