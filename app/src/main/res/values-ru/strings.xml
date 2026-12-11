@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="meter_mode_camera">Отражённый</string>
+    <string name="meter_mode_ambient">Падающий</string>
+    <string name="meter_mode_manual">Ручной</string>
+    <string name="source_ae">автоэкспозиция</string>
+    <string name="source_luma">яркость кадра</string>
+    <string name="source_sensor">датчик света</string>
+    <string name="source_manual">вручную</string>
+    <string name="source_none">измерение</string>
+
+    <string name="label_ev">EV</string>
+    <string name="label_aperture">Диафрагма</string>
+    <string name="label_shutter">Выдержка</string>
+    <string name="label_iso">ISO</string>
+    <string name="value_aperture">f/%1$s</string>
+    <string name="value_iso">ISO %1$d</string>
+    <string name="shutter_fraction">1/%1$d</string>
+    <string name="shutter_seconds">%1$s с</string>
+    <string name="cct_value">%1$d K</string>
+    <string name="lux_value">%1$s лк</string>
+
+    <string name="lock_aperture">Зафиксировать диафрагму</string>
+    <string name="lock_shutter">Зафиксировать выдержку</string>
+    <string name="lock_iso">Зафиксировать ISO</string>
+    <string name="step_up">Следующее значение</string>
+    <string name="step_down">Предыдущее значение</string>
+
+    <string name="deviation_matched">Экспозиция совпадает</string>
+    <string name="deviation_value">%1$s EV</string>
+    <string name="out_of_range">За пределами</string>
+
+    <string name="action_freeze">Стоп-кадр</string>
+    <string name="action_resume">Съёмка</string>
+    <string name="sim_banner">Симуляция: %1$s</string>
+    <string name="action_save">Сохранить</string>
+    <string name="action_share">Поделиться</string>
+    <string name="action_retry">Повторить</string>
+    <string name="save_success">Сохранено в Pictures/PhotoCalculator</string>
+    <string name="save_without_location">Сохранено без геопозиции</string>
+    <string name="save_failed">Не удалось сохранить снимок</string>
+    <string name="share_failed">Пока нечего отправить</string>
+
+    <string name="perm_title">Доступ к камере</string>
+    <string name="perm_text">PhotoCalculator измеряет свет камерой. Кадры обрабатываются на устройстве и никуда не отправляются.</string>
+    <string name="perm_grant">Разрешить камеру</string>
+    <string name="perm_settings">Открыть настройки</string>
+    <string name="no_camera">На этом устройстве камера недоступна.</string>
+    <string name="camera_error">Ошибка камеры: %1$s</string>
+
+    <string name="settings_title">Настройки</string>
+    <string name="settings_language">Язык</string>
+    <string name="language_system">Как в системе</string>
+    <string name="settings_calibration">Коррекция замера</string>
+    <string name="settings_calibration_summary">смещение %1$s EV</string>
+    <string name="settings_calibration_hint">Положительные значения осветляют замер, отрицательные — затемняют.</string>
+    <string name="settings_base_iso">Базовое ISO</string>
+    <string name="settings_base_iso_hint">ISO, с которого начинается автоподбор.</string>
+    <string name="settings_stamp">Печатать параметры на снимке</string>
+    <string name="settings_about">О приложении</string>
+    <string name="settings_version">Версия %1$s</string>
+    <string name="settings_close">Закрыть</string>
+    <string name="settings_reset">Сбросить коррекцию</string>
+    <string name="open_settings">Настройки</string>
+</resources>

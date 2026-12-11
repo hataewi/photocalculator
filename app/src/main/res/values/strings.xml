@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">PhotoCalculator</string>
+
+    <!-- Metering modes and data sources -->
+    <string name="meter_mode_camera">Reflected</string>
+    <string name="meter_mode_ambient">Incident</string>
+    <string name="meter_mode_manual">Manual</string>
+    <string name="source_ae">camera AE</string>
+    <string name="source_luma">frame brightness</string>
+    <string name="source_sensor">light sensor</string>
+    <string name="source_manual">manual</string>
+    <string name="source_none">measuring</string>
+
+    <!-- Readouts -->
+    <string name="label_ev">EV</string>
+    <string name="label_aperture">Aperture</string>
+    <string name="label_shutter">Shutter</string>
+    <string name="label_iso">ISO</string>
+    <string name="value_aperture">f/%1$s</string>
+    <string name="value_iso">ISO %1$d</string>
+    <string name="shutter_fraction">1/%1$d</string>
+    <string name="shutter_seconds">%1$s s</string>
+    <string name="cct_value">%1$d K</string>
+    <string name="lux_value">%1$s lx</string>
+
+    <!-- Parameters -->
+    <string name="lock_aperture">Lock aperture</string>
+    <string name="lock_shutter">Lock shutter</string>
+    <string name="lock_iso">Lock ISO</string>
+    <string name="step_up">Next value</string>
+    <string name="step_down">Previous value</string>
+
+    <!-- Exposure feedback -->
+    <string name="deviation_matched">Exposure matched</string>
+    <string name="deviation_value">%1$s EV</string>
+    <string name="out_of_range">Out of range</string>
+
+    <!-- Simulation and saving -->
+    <string name="action_freeze">Simulate</string>
+    <string name="action_resume">Live</string>
+    <string name="sim_banner">Simulated: %1$s</string>
+    <string name="action_save">Save</string>
+    <string name="action_share">Share</string>
+    <string name="action_retry">Retry</string>
+    <string name="save_success">Saved to Pictures/PhotoCalculator</string>
+    <string name="save_without_location">Saved without location</string>
+    <string name="save_failed">Could not save the photo</string>
+    <string name="share_failed">Nothing to share yet</string>
+
+    <!-- Permissions and errors -->
+    <string name="perm_title">Camera permission</string>
+    <string name="perm_text">PhotoCalculator measures light with your camera. Frames stay on this device and are never uploaded.</string>
+    <string name="perm_grant">Allow camera</string>
+    <string name="perm_settings">Open app settings</string>
+    <string name="no_camera">Camera is unavailable on this device.</string>
+    <string name="camera_error">Camera error: %1$s</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_en" translatable="false">English</string>
+    <string name="language_ru" translatable="false">Русский</string>
+    <string name="language_fr" translatable="false">Français</string>
+    <string name="language_es" translatable="false">Español</string>
+    <string name="language_de" translatable="false">Deutsch</string>
+    <string name="settings_calibration">Meter calibration</string>
+    <string name="settings_calibration_summary">%1$s EV offset</string>
+    <string name="settings_calibration_hint">Positive values brighten the measurement, negative values darken it.</string>
+    <string name="settings_base_iso">Base ISO</string>
+    <string name="settings_base_iso_hint">ISO the app starts from when nothing is locked.</string>
+    <string name="settings_stamp">Stamp settings on saved photo</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_close">Close</string>
+    <string name="settings_reset">Reset calibration</string>
+    <string name="open_settings">Open settings</string>
+</resources>

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="meter_mode_camera">Réfléchi</string>
+    <string name="meter_mode_ambient">Incident</string>
+    <string name="meter_mode_manual">Manuel</string>
+    <string name="source_ae">expo auto</string>
+    <string name="source_luma">luminosité de l\'image</string>
+    <string name="source_sensor">capteur de lumière</string>
+    <string name="source_manual">manuel</string>
+    <string name="source_none">mesure</string>
+
+    <string name="label_ev">EV</string>
+    <string name="label_aperture">Ouverture</string>
+    <string name="label_shutter">Vitesse</string>
+    <string name="label_iso">ISO</string>
+    <string name="value_aperture">f/%1$s</string>
+    <string name="value_iso">ISO %1$d</string>
+    <string name="shutter_fraction">1/%1$d</string>
+    <string name="shutter_seconds">%1$s s</string>
+    <string name="cct_value">%1$d K</string>
+    <string name="lux_value">%1$s lx</string>
+
+    <string name="lock_aperture">Verrouiller l\'ouverture</string>
+    <string name="lock_shutter">Verrouiller la vitesse</string>
+    <string name="lock_iso">Verrouiller l\'ISO</string>
+    <string name="step_up">Valeur suivante</string>
+    <string name="step_down">Valeur précédente</string>
+
+    <string name="deviation_matched">Exposition correcte</string>
+    <string name="deviation_value">%1$s EV</string>
+    <string name="out_of_range">Hors limites</string>
+
+    <string name="action_freeze">Simuler</string>
+    <string name="action_resume">Direct</string>
+    <string name="sim_banner">Simulation : %1$s</string>
+    <string name="action_save">Enregistrer</string>
+    <string name="action_share">Partager</string>
+    <string name="action_retry">Réessayer</string>
+    <string name="save_success">Enregistré dans Pictures/PhotoCalculator</string>
+    <string name="save_without_location">Enregistré sans localisation</string>
+    <string name="save_failed">Impossible d\'enregistrer la photo</string>
+    <string name="share_failed">Rien à partager</string>
+
+    <string name="perm_title">Accès à l\'appareil photo</string>
+    <string name="perm_text">PhotoCalculator mesure la lumière avec votre appareil photo. Les images restent sur cet appareil et ne sont jamais envoyées.</string>
+    <string name="perm_grant">Autoriser l\'appareil photo</string>
+    <string name="perm_settings">Ouvrir les réglages</string>
+    <string name="no_camera">Appareil photo indisponible sur cet appareil.</string>
+    <string name="camera_error">Erreur de l\'appareil photo : %1$s</string>
+
+    <string name="settings_title">Réglages</string>
+    <string name="settings_language">Langue</string>
+    <string name="language_system">Comme le système</string>
+    <string name="settings_calibration">Calibrage du posemètre</string>
+    <string name="settings_calibration_summary">décalage de %1$s EV</string>
+    <string name="settings_calibration_hint">Les valeurs positives éclaircissent la mesure, les négatives l\'assombrissent.</string>
+    <string name="settings_base_iso">ISO de base</string>
+    <string name="settings_base_iso_hint">ISO de départ quand rien n\'est verrouillé.</string>
+    <string name="settings_stamp">Imprimer les réglages sur la photo</string>
+    <string name="settings_about">À propos</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_close">Fermer</string>
+    <string name="settings_reset">Réinitialiser le calibrage</string>
+    <string name="open_settings">Réglages</string>
+</resources>
