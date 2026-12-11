@@ -36,6 +36,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
+
+/** Where the current reading comes from, for the small label under the EV value. */
+enum class MeterSource { NONE, AE, LUMA }
 
 /**
  * Owns everything that survives recomposition: the camera pipeline, the light
@@ -49,7 +53,8 @@ class MeterSession(
     var exposure by mutableStateOf(ExposureState(iso = Stops.closestIso(prefs.baseIso)))
         private set
 
-    var reading by mutableStateOf<CameraReading?>(null)
+    /** Only changes when the source changes, so the label does not recompose per frame. */
+    var source by mutableStateOf(MeterSource.NONE)
         private set
 
     var cct by mutableStateOf<Int?>(null)
@@ -83,8 +88,8 @@ class MeterSession(
     private var lastPreview: PreviewView? = null
     private var lastOwner: LifecycleOwner? = null
     private var smoothedEv: Double? = null
-
-    val sensorAvailable: Boolean get() = sensor?.available == true
+    private var lastReading: CameraReading? = null
+    private var lastReportedEv: Double? = null
 
     fun attach(previewView: PreviewView, lifecycleOwner: LifecycleOwner) {
         if (camera != null) return
@@ -122,6 +127,13 @@ class MeterSession(
         sensor = null
     }
 
+    /** Releases everything this session owns; call it when the screen goes away. */
+    fun dispose() {
+        detach()
+        main.removeCallbacksAndMessages(null)
+        worker.shutdown()
+    }
+
     /** Restarts the pipeline after a camera error. */
     fun retryCamera() {
         val preview = lastPreview ?: return
@@ -134,6 +146,8 @@ class MeterSession(
     /** Flips between the back and the front camera. */
     fun toggleCamera() {
         cameraError = null
+        // The other lens has its own aperture; pick it up when the new camera binds.
+        apertureApplied = false
         camera?.switchLens()
     }
 
@@ -224,7 +238,12 @@ class MeterSession(
         }
         controller.capture { captured ->
             main.post {
-                if (captured == null) onResult(null) else persist(captured, withLocation, onResult)
+                if (captured == null) {
+                    message = context.getString(R.string.save_failed)
+                    onResult(null)
+                } else {
+                    persist(captured, withLocation, onResult)
+                }
             }
         }
     }
@@ -333,7 +352,7 @@ class MeterSession(
     }
 
     private fun onReading(value: CameraReading) {
-        reading = value
+        lastReading = value
         value.histogram?.let { histogram = it }
         val meanY = value.meanY
         val meanU = value.meanU
@@ -342,6 +361,11 @@ class MeterSession(
             ColorTemp.fromYuv(meanY, meanU, meanV)
         } else {
             null
+        }
+        source = when {
+            value.ev100 == null -> MeterSource.NONE
+            value.fromAe -> MeterSource.AE
+            else -> MeterSource.LUMA
         }
         if (exposure.mode == MeterMode.CAMERA) recompute()
     }
@@ -360,12 +384,17 @@ class MeterSession(
         val ev = if (instant || previous == null) raw else previous + (raw - previous) * SMOOTHING
         smoothedEv = ev
 
-        // The free drum only moves when the solved stop actually changes, so the
-        // meter never jitters between two neighbouring values.
-        val solved = ExposureRules.applyMeasurement(exposure.copy(measuredEv100 = ev), ev)
+        // Report EV at 0.02 EV granularity and only rebuild the state object when
+        // something actually changed - recomposition is the expensive part here.
+        val reported = (ev * 50.0).roundToInt() / 50.0
+        val solved = ExposureRules.applyMeasurement(exposure.copy(measuredEv100 = reported), reported)
         val moved = solved.freeParam != exposure.freeParam ||
             freeValue(solved) != freeValue(exposure)
-        exposure = if (instant || moved) solved else exposure.copy(measuredEv100 = ev)
+        val evChanged = lastReportedEv != reported
+        if (!instant && !moved && !evChanged) return
+
+        lastReportedEv = reported
+        exposure = if (instant || moved) solved else exposure.copy(measuredEv100 = reported)
     }
 
     private fun freeValue(state: ExposureState): Any = when (state.freeParam) {
@@ -375,7 +404,7 @@ class MeterSession(
     }
 
     private fun measuredEv(): Double? = when (exposure.mode) {
-        MeterMode.CAMERA -> reading?.ev100?.let { it + prefs.calibrationEv }
+        MeterMode.CAMERA -> lastReading?.ev100?.let { it + prefs.calibrationEv }
         MeterMode.AMBIENT -> lux?.takeIf { it > 0.5f }
             ?.let { ExposureMath.luxToEv(it.toDouble()) + prefs.calibrationEv }
         MeterMode.MANUAL -> exposure.manualEv100

@@ -2,8 +2,6 @@ package com.hataewi.photocalculator.meter
 
 import kotlin.math.abs
 import kotlin.math.ln
-import kotlin.math.pow
-import kotlin.math.roundToInt
 
 /**
  * Standard 1/3-stop photographic scales shared by the UI wheels, the
@@ -78,17 +76,5 @@ object Stops {
         val index = isos.indexOf(current).takeIf { it >= 0 }
             ?: isos.indexOf(closestIso(current)).coerceAtLeast(0)
         return isos[(index + if (up) 1 else -1).coerceIn(0, isos.lastIndex)]
-    }
-
-    /** Kept for the auto-selection loop: the ideal 1/3-stop ladder in log space. */
-    fun shutterLadder(): List<Double> = (-39..15).map { k -> 2.0.pow(k / 3.0) }
-
-    fun apertureLabel(aperture: Float): String {
-        val rounded = (aperture * 10f).roundToInt() / 10f
-        return if (abs(rounded - rounded.roundToInt()) < 0.05f) {
-            rounded.roundToInt().toString()
-        } else {
-            String.format(java.util.Locale.US, "%.1f", rounded)
-        }
     }
 }

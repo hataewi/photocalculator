@@ -9,8 +9,6 @@ class FrameStats(
     val meanU: Double,
     val meanV: Double,
 ) {
-    val peak: Int get() = histogram.maxOrNull() ?: 0
-
     companion object {
         val EMPTY = FrameStats(IntArray(256), 0.0, 128.0, 128.0)
 

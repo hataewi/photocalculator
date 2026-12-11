@@ -51,6 +51,4 @@ object ColorTemp {
 
     private fun linearize(value: Double): Double = value.pow(2.2)
 
-    /** Rough daylight/tungsten name for the temperature, used in the UI hint. */
-    fun isDaylight(cct: Int): Boolean = cct >= 5000
 }

@@ -82,12 +82,14 @@ class CameraController(
     private var aeShutter: Double? = null
     private var lastStats: FrameStats? = null
     private var lastEmit = 0L
+    private var lastAnalysis = 0L
 
     fun start() {
         if (started) return
         started = true
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
+            if (!started) return@addListener
             runCatching { future.get() }
                 .onSuccess { provider -> runCatching { bind(provider) }.onFailure { report(it) } }
                 .onFailure { report(it) }
@@ -154,6 +156,13 @@ class CameraController(
     private fun bind(provider: ProcessCameraProvider) {
         cameraProvider = provider
         runCatching { provider.unbindAll() }
+        // A rebind (lens switch) must not mix the previous camera's readings in.
+        synchronized(lock) {
+            aeEv = null
+            aeIso = null
+            aeShutter = null
+            lastStats = null
+        }
         val selector = if (useFrontLens) {
             CameraSelector.DEFAULT_FRONT_CAMERA
         } else {
@@ -176,7 +185,7 @@ class CameraController(
                         aeShutter = seconds
                         aeEv = ExposureMath.ev100(aperture.toDouble(), seconds, iso)
                     }
-                    emit(force = true)
+                    emit()
                 }
             }
         }
@@ -191,6 +200,12 @@ class CameraController(
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
         analysis.setAnalyzer(analysisExecutor) { proxy ->
+            val now = System.currentTimeMillis()
+            if (now - lastAnalysis < ANALYSIS_INTERVAL_MS) {
+                proxy.close()
+                return@setAnalyzer
+            }
+            lastAnalysis = now
             try {
                 val y = proxy.planes[0]
                 val u = proxy.planes[1]
@@ -209,7 +224,7 @@ class CameraController(
                     vPixelStride = v.pixelStride,
                 )
                 synchronized(lock) { lastStats = stats }
-                emit(force = false)
+                emit()
             } catch (t: Throwable) {
                 Log.w(TAG, "frame analysis failed", t)
             } finally {
@@ -229,10 +244,17 @@ class CameraController(
             ?.let { onDeviceAperture?.invoke(it) }
     }
 
-    private fun emit(force: Boolean) {
+    /**
+     * Publishes the latest reading. The AE values are refreshed on every frame, but
+     * the UI is fed at most [MIN_EMIT_INTERVAL_MS] apart so a 30 fps stream does not
+     * turn into a 30 Hz recomposition storm.
+     */
+    private fun emit() {
         val now = System.currentTimeMillis()
-        if (!force && now - lastEmit < 120L) return
-        lastEmit = now
+        synchronized(lock) {
+            if (now - lastEmit < MIN_EMIT_INTERVAL_MS) return
+            lastEmit = now
+        }
         val reading: CameraReading
         synchronized(lock) {
             val stats = lastStats
@@ -292,5 +314,11 @@ class CameraController(
 
     private companion object {
         const val TAG = "CameraController"
+
+        /** Upper bound for UI updates: about twelve per second is plenty for a meter. */
+        const val MIN_EMIT_INTERVAL_MS = 80L
+
+        /** The histogram and the colour temperature do not need every frame. */
+        const val ANALYSIS_INTERVAL_MS = 100L
     }
 }

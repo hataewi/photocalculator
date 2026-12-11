@@ -32,11 +32,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.core.os.LocaleListCompat
 import com.hataewi.photocalculator.R
 import com.hataewi.photocalculator.meter.Stops
@@ -46,7 +49,6 @@ import com.hataewi.photocalculator.ui.theme.Outline
 import com.hataewi.photocalculator.ui.theme.SurfaceDark
 import com.hataewi.photocalculator.ui.theme.TextMuted
 import com.hataewi.photocalculator.ui.theme.TextPrimary
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,6 +62,19 @@ fun SettingsSheet(
     var calibration by remember { mutableStateOf(prefs.calibrationEv) }
     var baseIso by remember { mutableStateOf(prefs.baseIso) }
     var stamp by remember { mutableStateOf(prefs.stampSettings) }
+    val locale = LocalConfiguration.current.locales[0]
+    val calibrationLabel = remember(calibration, locale) {
+        val format = java.text.NumberFormat.getNumberInstance(locale).apply {
+            minimumFractionDigits = 1
+            maximumFractionDigits = 1
+        }
+        val sign = when {
+            calibration > 0.05f -> "+"
+            calibration < -0.05f -> "\u2212"
+            else -> ""
+        }
+        sign + format.format(abs(calibration))
+    }
     val version = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -115,7 +130,7 @@ fun SettingsSheet(
             Text(
                 text = stringResource(
                     R.string.settings_calibration_summary,
-                    String.format(Locale.US, "%+.1f", calibration),
+                    calibrationLabel,
                 ),
                 color = Accent,
                 fontFamily = FontFamily.Monospace,
@@ -124,8 +139,9 @@ fun SettingsSheet(
             Slider(
                 value = calibration,
                 onValueChange = {
-                    calibration = (it * 10f).toInt() / 10f
+                    calibration = (it * 10f).roundToInt() / 10f
                     prefs.calibrationEv = calibration
+                    onPrefsChanged()
                 },
                 valueRange = -3f..3f,
                 steps = 59,

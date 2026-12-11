@@ -80,6 +80,7 @@ import com.hataewi.photocalculator.ui.theme.TextMuted
 import com.hataewi.photocalculator.ui.theme.TextPrimary
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val PanelColor = Color(0xFF0A0A0D)
 private val PanelDivider = Color(0xFF232329)
@@ -222,9 +223,13 @@ private fun PreviewContent(
 ) {
     val frozen = session.frozen
     val previewSource = remember(frozen) { frozen?.bitmap?.let { scaleForSimulation(it) } }
-    val deviation = state.deviationEv ?: 0.0
-    val simulated = remember(previewSource, deviation) {
-        previewSource?.let { FrameSimulator.apply(it, deviation) }
+    // Quantise the gain: a fraction of a stop looks identical, and re-rendering the
+    // whole frame for every meter tick would burn CPU for nothing.
+    val deviationStep = remember(state.deviationEv) {
+        ((state.deviationEv ?: 0.0) * 10.0).roundToInt() / 10.0
+    }
+    val simulated = remember(previewSource, deviationStep) {
+        previewSource?.let { FrameSimulator.apply(it, deviationStep) }
     }
 
     Box(modifier) {
@@ -381,10 +386,10 @@ private fun sourceLabel(session: MeterSession, mode: MeterMode): String = when (
                 stringResource(R.string.lux_value, Format.ev(LocalContext.current.resources, lux.toDouble()))
         }
     }
-    MeterMode.CAMERA -> when {
-        session.reading == null -> stringResource(R.string.source_none)
-        session.reading?.fromAe == true -> stringResource(R.string.source_ae)
-        else -> stringResource(R.string.source_luma)
+    MeterMode.CAMERA -> when (session.source) {
+        MeterSource.NONE -> stringResource(R.string.source_none)
+        MeterSource.AE -> stringResource(R.string.source_ae)
+        MeterSource.LUMA -> stringResource(R.string.source_luma)
     }
 }
 
@@ -616,7 +621,7 @@ private fun HeaderCell(
             .padding(horizontal = 4.dp),
     ) {
         Text(
-            text = label.uppercase(Locale.getDefault()),
+            text = remember(label) { label.uppercase(Locale.getDefault()) },
             color = if (locked) Accent else TextMuted,
             fontSize = 14.sp,
             letterSpacing = 0.2.sp,
@@ -756,8 +761,8 @@ private fun simulationLabel(state: ExposureState, resources: Resources): String 
 
 private fun scaleForSimulation(bitmap: android.graphics.Bitmap): android.graphics.Bitmap {
     val longest = maxOf(bitmap.width, bitmap.height)
-    if (longest <= 900) return bitmap
-    val ratio = 900f / longest
+    if (longest <= 720) return bitmap
+    val ratio = 720f / longest
     return android.graphics.Bitmap.createScaledBitmap(
         bitmap,
         (bitmap.width * ratio).toInt().coerceAtLeast(1),

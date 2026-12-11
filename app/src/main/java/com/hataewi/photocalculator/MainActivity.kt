@@ -82,7 +82,7 @@ fun AppRoot(prefs: AppPrefs) {
     }
 
     DisposableEffect(Unit) {
-        onDispose { session.detach() }
+        onDispose { session.dispose() }
     }
 
     DisposableEffect(activity) {
