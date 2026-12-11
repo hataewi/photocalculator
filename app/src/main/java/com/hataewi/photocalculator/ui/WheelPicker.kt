@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -112,7 +113,7 @@ fun WheelPicker(
         LazyColumn(
             state = listState,
             flingBehavior = snapBehavior,
-            modifier = Modifier.fillMaxHeight(),
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
             contentPadding = PaddingValues(vertical = itemHeight * (visibleItems / 2)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
