@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -23,12 +24,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.Text
 import kotlin.math.abs
 
 /**
  * Vertical wheel picker: the centred item is the active value, neighbours fade out.
- * Scrolling snaps to whole items, and external value changes scroll the wheel
+ * Scrolling snaps to whole items. External value changes scroll the wheel - with
+ * an animation for the computed drum, instantly for the ones the user pinned -
  * unless the user is dragging it at that moment.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -38,6 +39,7 @@ fun WheelPicker(
     selectedIndex: Int,
     onSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    animate: Boolean = false,
     itemHeight: Dp = 38.dp,
     visibleItems: Int = 5,
     selectedColor: Color = Color.White,
@@ -57,28 +59,27 @@ fun WheelPicker(
         }
     }
 
-    // Wheel -> state. The first emission is skipped: a restored scroll position
-    // (configuration change) must not pin a parameter before the wheel has been
-    // aligned with the current exposure state. Programmatic scrolls are skipped
-    // too, otherwise every meter update would look like a user selection.
+    // Wheel -> state. The first emission is skipped (a restored scroll position must
+    // not pin a parameter), and so is every scroll the app itself started.
     var settled by remember { mutableStateOf(false) }
-    var lastProgrammaticScroll by remember { mutableStateOf(0L) }
+    var programmatic by remember { mutableStateOf(false) }
     LaunchedEffect(centredIndex) {
         if (!settled) {
             settled = true
             return@LaunchedEffect
         }
-        if (System.currentTimeMillis() - lastProgrammaticScroll < PROGRAMMATIC_WINDOW_MS) {
-            return@LaunchedEffect
-        }
+        if (programmatic) return@LaunchedEffect
         if (centredIndex != index) onSelected(centredIndex)
     }
 
     // State -> wheel, but never while the user is scrolling.
-    LaunchedEffect(index) {
-        if (!listState.isScrollInProgress && centredIndex != index) {
-            lastProgrammaticScroll = System.currentTimeMillis()
-            listState.scrollToItem(index)
+    LaunchedEffect(index, animate) {
+        if (listState.isScrollInProgress || centredIndex == index) return@LaunchedEffect
+        programmatic = true
+        try {
+            if (animate) listState.animateScrollToItem(index) else listState.scrollToItem(index)
+        } finally {
+            programmatic = false
         }
     }
 
@@ -108,6 +109,3 @@ fun WheelPicker(
         }
     }
 }
-
-/** How long after a programmatic scroll a wheel ignores its own position changes. */
-private const val PROGRAMMATIC_WINDOW_MS = 350L

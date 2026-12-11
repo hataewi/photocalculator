@@ -1,11 +1,13 @@
 package com.hataewi.photocalculator.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
+import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import androidx.camera.view.PreviewView
@@ -13,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.LifecycleOwner
 import com.hataewi.photocalculator.R
 import com.hataewi.photocalculator.camera.CameraController
@@ -27,12 +30,12 @@ import com.hataewi.photocalculator.meter.ExposureRules
 import com.hataewi.photocalculator.meter.ExposureState
 import com.hataewi.photocalculator.meter.MeterMode
 import com.hataewi.photocalculator.meter.Param
+import com.hataewi.photocalculator.meter.Stops
 import com.hataewi.photocalculator.settings.AppPrefs
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
-import kotlin.math.abs
 
 /**
  * Owns everything that survives recomposition: the camera pipeline, the light
@@ -76,7 +79,6 @@ class MeterSession(
     private var lastPreview: PreviewView? = null
     private var lastOwner: LifecycleOwner? = null
     private var smoothedEv: Double? = null
-    private var lastAppliedEv: Double? = null
 
     val sensorAvailable: Boolean get() = sensor?.available == true
 
@@ -90,12 +92,12 @@ class MeterSession(
         controller.onError = { error -> main.post { cameraError = error } }
         controller.onDeviceAperture = { aperture ->
             main.post {
-                if (!apertureApplied && Param.APERTURE !in exposure.locked) {
+                if (!apertureApplied) {
                     apertureApplied = true
-                    exposure = ExposureRules.applyMeasurement(
-                        exposure.copy(aperture = com.hataewi.photocalculator.meter.Stops.closestAperture(aperture.toDouble())),
-                        exposure.effectiveEv100,
+                    exposure = exposure.copy(
+                        aperture = Stops.closestAperture(aperture.toDouble()),
                     )
+                    recompute(force = true)
                 }
             }
         }
@@ -133,34 +135,38 @@ class MeterSession(
         cameraError = null
         exposure = exposure.withMode(mode)
         smoothedEv = null
-        lastAppliedEv = null
         recompute(force = true)
     }
 
-    fun toggleLock(param: Param) {
-        exposure = ExposureRules.toggleLock(exposure, param)
+    /** Tapping a header hands the free slot to that drum. */
+    fun selectFree(param: Param) {
+        exposure = exposure.selectFree(param)
+        recompute(force = true)
     }
 
-    /** Turning a wheel sets the value and pins it, exactly like turning a physical dial. */
-    fun setAperture(value: Float) = applyParameter { copy(aperture = value, locked = locked + Param.APERTURE) }
+    /**
+     * Turning a drum fixes it at the chosen value. If it was the free drum, the
+     * drum turned before it takes over the free slot and spins to the new value.
+     */
+    fun setAperture(value: Float) = rotate(exposure.withAperture(value))
 
-    fun setShutter(value: Double) = applyParameter { copy(shutter = value, locked = locked + Param.SHUTTER) }
+    fun setShutter(value: Double) = rotate(exposure.withShutter(value))
 
-    fun setIso(value: Int) = applyParameter { copy(iso = value, locked = locked + Param.ISO) }
+    fun setIso(value: Int) = rotate(exposure.withIso(value))
 
+    /** Back to the camera-style default: the shutter is computed and the base ISO returns. */
     fun clearLocks() {
-        exposure = exposure.copy(locked = emptySet())
+        exposure = exposure.copy(
+            freeParam = Param.SHUTTER,
+            lastRotated = Param.ISO,
+            iso = Stops.closestIso(prefs.baseIso),
+        )
         recompute(force = true)
     }
 
-    private inline fun applyParameter(transform: ExposureState.() -> ExposureState) {
-        val updated = exposure.transform()
+    private fun rotate(updated: ExposureState) {
         val ev = updated.effectiveEv100
         exposure = if (ev != null) ExposureRules.applyMeasurement(updated, ev) else updated
-    }
-
-    fun step(param: Param, up: Boolean) {
-        exposure = ExposureRules.step(exposure, param, up)
     }
 
     fun setManualEv(value: Double) {
@@ -214,26 +220,25 @@ class MeterSession(
 
     private fun persist(frame: CapturedFrame, withLocation: Boolean, onResult: (Uri?) -> Unit) {
         val stamp = if (prefs.stampSettings) stampLines() else emptyList()
-        val location = if (withLocation) lastKnownLocation() else null
-        val exif = ExifData(
-            aperture = exposure.aperture,
-            shutterSeconds = exposure.shutter,
-            iso = exposure.iso,
-            ev100 = exposure.effectiveEv100,
-            location = location,
-        )
-        worker.execute {
-            val uri = FrameSaver.save(context, frame, exif, stamp)
-            main.post {
-                lastSavedUri = uri
-                if (uri != null) {
-                    message = context.getString(
-                        if (location != null) R.string.save_success else R.string.save_without_location,
-                    )
-                } else {
-                    message = context.getString(R.string.save_failed)
+        resolveLocation(withLocation) { location ->
+            val exif = ExifData(
+                aperture = exposure.aperture,
+                shutterSeconds = exposure.shutter,
+                iso = exposure.iso,
+                ev100 = exposure.effectiveEv100,
+                location = location,
+            )
+            worker.execute {
+                val uri = FrameSaver.save(context, frame, exif, stamp)
+                main.post {
+                    lastSavedUri = uri
+                    message = when {
+                        uri == null -> context.getString(R.string.save_failed)
+                        location != null -> context.getString(R.string.save_success)
+                        else -> context.getString(R.string.save_without_location)
+                    }
+                    onResult(uri)
                 }
-                onResult(uri)
             }
         }
     }
@@ -257,12 +262,60 @@ class MeterSession(
         }
     }
 
-    private fun lastKnownLocation(): Location? {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return null
+    /**
+     * A saved photo should carry a position even when the phone has no recent fix:
+     * try the cached position first, then ask for a single fix with a short timeout
+     * so saving never blocks on GPS.
+     */
+    @SuppressLint("MissingPermission") // guarded by hasLocationPermission()
+    private fun resolveLocation(requested: Boolean, onResult: (Location?) -> Unit) {
+        if (!requested || !hasLocationPermission()) {
+            onResult(null)
+            return
         }
+        val cached = lastKnownLocation()
+        if (cached != null) {
+            onResult(cached)
+            return
+        }
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (manager == null) {
+            onResult(null)
+            return
+        }
+
+        var finished = false
+        val signal = CancellationSignal()
+        val finish: (Location?) -> Unit = { location ->
+            if (!finished) {
+                finished = true
+                onResult(location)
+            }
+        }
+        runCatching {
+            LocationManagerCompat.getCurrentLocation(
+                manager,
+                LocationManager.NETWORK_PROVIDER,
+                signal,
+                ContextCompat.getMainExecutor(context),
+            ) { location -> finish(location) }
+        }.onFailure { finish(null) }
+        main.postDelayed(
+            {
+                signal.cancel()
+                finish(null)
+            },
+            LOCATION_TIMEOUT_MS,
+        )
+    }
+
+    private fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    @SuppressLint("MissingPermission") // guarded by hasLocationPermission()
+    private fun lastKnownLocation(): Location? {
+        if (!hasLocationPermission()) return null
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
         return runCatching { manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) }.getOrNull()
             ?: runCatching { manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }.getOrNull()
@@ -295,15 +348,19 @@ class MeterSession(
         val previous = smoothedEv
         val ev = if (instant || previous == null) raw else previous + (raw - previous) * SMOOTHING
         smoothedEv = ev
-        exposure = exposure.copy(measuredEv100 = ev)
 
-        // The wheels must not jitter with every frame, so the parameters only move
-        // once the smoothed measurement leaves a small dead band.
-        val applied = lastAppliedEv
-        if (instant || applied == null || abs(ev - applied) >= EV_DEADBAND) {
-            lastAppliedEv = ev
-            exposure = ExposureRules.applyMeasurement(exposure, ev)
-        }
+        // The free drum only moves when the solved stop actually changes, so the
+        // meter never jitters between two neighbouring values.
+        val solved = ExposureRules.applyMeasurement(exposure.copy(measuredEv100 = ev), ev)
+        val moved = solved.freeParam != exposure.freeParam ||
+            freeValue(solved) != freeValue(exposure)
+        exposure = if (instant || moved) solved else exposure.copy(measuredEv100 = ev)
+    }
+
+    private fun freeValue(state: ExposureState): Any = when (state.freeParam) {
+        Param.SHUTTER -> state.shutter
+        Param.APERTURE -> state.aperture
+        Param.ISO -> state.iso
     }
 
     private fun measuredEv(): Double? = when (exposure.mode) {
@@ -315,6 +372,6 @@ class MeterSession(
 
     private companion object {
         const val SMOOTHING = 0.3
-        const val EV_DEADBAND = 0.2
+        const val LOCATION_TIMEOUT_MS = 4000L
     }
 }

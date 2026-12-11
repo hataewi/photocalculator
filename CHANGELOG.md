@@ -4,6 +4,26 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The wheels now behave like a mechanical exposure calculator: exactly two drums
+  hold the values you set and the third is computed from the measured EV. Turning
+  the computed drum fixes it and hands the free slot back to the drum you turned
+  before, which then spins to the matching value.
+- Tapping a drum header moves the free slot there directly.
+- The computed drum only moves when the solved stop changes, so it tracks the
+  meter without jitter between neighbouring values.
+- Column headers are larger (14sp) and still fit every translated label.
+- The reset button returns to the automatic shutter and the configured base ISO.
+
+### Fixed
+
+- A photo saved with the geotag option could end up without a position when the
+  phone had no cached fix; the app now requests a single fresh location with a
+  four-second timeout before writing EXIF.
+
 ## [0.2.0] - 2026-12-11
 
 ### Changed

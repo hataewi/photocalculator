@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -449,12 +450,12 @@ private fun ControlPanel(
         PanelDivider()
 
         // Column headers with lock toggles
-        Row(Modifier.fillMaxWidth().height(36.dp)) {
+        Row(Modifier.fillMaxWidth().height(42.dp)) {
             HeaderCell(
                 label = stringResource(R.string.label_shutter),
                 locked = Param.SHUTTER in state.locked,
                 description = stringResource(R.string.lock_shutter),
-                onClick = { session.toggleLock(Param.SHUTTER) },
+                onClick = { session.selectFree(Param.SHUTTER) },
                 modifier = Modifier.weight(1f),
             )
             VerticalRule()
@@ -462,7 +463,7 @@ private fun ControlPanel(
                 label = stringResource(R.string.label_aperture),
                 locked = Param.APERTURE in state.locked,
                 description = stringResource(R.string.lock_aperture),
-                onClick = { session.toggleLock(Param.APERTURE) },
+                onClick = { session.selectFree(Param.APERTURE) },
                 modifier = Modifier.weight(1f),
             )
             VerticalRule()
@@ -470,7 +471,7 @@ private fun ControlPanel(
                 label = stringResource(R.string.label_iso),
                 locked = Param.ISO in state.locked,
                 description = stringResource(R.string.lock_iso),
-                onClick = { session.toggleLock(Param.ISO) },
+                onClick = { session.selectFree(Param.ISO) },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -490,6 +491,7 @@ private fun ControlPanel(
                 labels = shutterLabels,
                 selectedIndex = Stops.shutters.indexOf(state.shutter).coerceAtLeast(0),
                 onSelected = { session.setShutter(Stops.shutters[it]) },
+                animate = state.freeParam == Param.SHUTTER,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             VerticalRule()
@@ -497,6 +499,7 @@ private fun ControlPanel(
                 labels = apertureLabels,
                 selectedIndex = Stops.apertures.indexOf(state.aperture).coerceAtLeast(0),
                 onSelected = { session.setAperture(Stops.apertures[it]) },
+                animate = state.freeParam == Param.APERTURE,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             VerticalRule()
@@ -504,6 +507,7 @@ private fun ControlPanel(
                 labels = isoLabels,
                 selectedIndex = Stops.isos.indexOf(state.iso).coerceAtLeast(0),
                 onSelected = { session.setIso(Stops.isos[it]) },
+                animate = state.freeParam == Param.ISO,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
@@ -597,23 +601,27 @@ private fun HeaderCell(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
-        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp),
     ) {
         Text(
             text = label.uppercase(Locale.getDefault()),
             color = if (locked) Accent else TextMuted,
-            fontSize = 10.sp,
-            letterSpacing = 1.sp,
+            fontSize = 14.sp,
+            letterSpacing = 0.2.sp,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.width(5.dp))
+        Spacer(Modifier.width(6.dp))
         Icon(
             Icons.Filled.Lock,
             contentDescription = description,
             tint = if (locked) Accent else TextMuted.copy(alpha = 0.45f),
-            modifier = Modifier.size(12.dp),
+            modifier = Modifier.size(14.dp),
         )
     }
 }

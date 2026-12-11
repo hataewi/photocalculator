@@ -11,54 +11,63 @@ class ExposureRulesTest {
     private val base = ExposureState(aperture = 2.8f, shutter = 1.0 / 125.0, iso = 100)
 
     @Test
-    fun `auto mode picks a shutter that matches the scene`() {
-        val state = ExposureRules.applyMeasurement(base, 12.0)
-        val deviation = ExposureMath.deviation(12.0, state.aperture.toDouble(), state.shutter, state.iso)
-        assertTrue(abs(deviation) < 0.2)
+    fun `the free shutter is computed from the other two`() {
+        val state = ExposureRules.applyMeasurement(base, 12.0).copy(measuredEv100 = 12.0)
+        assertEquals(Param.SHUTTER, state.freeParam)
+        assertEquals(2.8f, state.aperture, 1e-6f)
         assertEquals(100, state.iso)
+        assertTrue(abs(state.deviationEv!!) < 0.2)
         assertFalse(state.outOfRange)
     }
 
     @Test
-    fun `auto mode raises iso when the shutter runs out`() {
-        val state = ExposureRules.applyMeasurement(base.copy(aperture = 16f), 0.5)
-            .copy(measuredEv100 = 0.5)
-        assertTrue(state.iso > 100)
-        assertTrue(abs(state.deviationEv!!) < 0.5)
+    fun `turning the free shutter fixes it and frees the previous drum`() {
+        val turned = base.withShutter(1.0 / 250.0)
+        assertEquals(Param.ISO, turned.freeParam)
+        assertEquals(Param.SHUTTER, turned.lastRotated)
+
+        val solved = ExposureRules.applyMeasurement(turned, 12.0).copy(measuredEv100 = 12.0)
+        assertEquals(1.0 / 250.0, solved.shutter, 1e-9)
+        // ISO drops one stop (50) to keep the exposure with that shutter.
+        assertEquals(50, solved.iso)
+        assertTrue(abs(solved.deviationEv!!) < 0.2)
     }
 
     @Test
-    fun `locking aperture and iso solves the shutter`() {
-        val locked = base.copy(locked = setOf(Param.APERTURE, Param.ISO))
-        val state = ExposureRules.applyMeasurement(locked, 12.0)
-        val expected = ExposureMath.shutterFor(12.0, state.aperture.toDouble(), state.iso)
-        assertEquals(expected, state.shutter, expected * 0.06)
-        assertEquals(base.iso, state.iso)
+    fun `turning a fixed drum keeps the free drum free`() {
+        val turned = base.withAperture(8f)
+        assertEquals(Param.SHUTTER, turned.freeParam)
+        assertEquals(Param.APERTURE, turned.lastRotated)
+
+        val solved = ExposureRules.applyMeasurement(turned, 12.0).copy(measuredEv100 = 12.0)
+        assertEquals(8f, solved.aperture, 1e-6f)
+        assertTrue(abs(solved.deviationEv!!) < 0.2)
     }
 
     @Test
-    fun `locking shutter and iso solves the aperture`() {
-        val locked = base.copy(locked = setOf(Param.SHUTTER, Param.ISO), aperture = 8f)
-        val state = ExposureRules.applyMeasurement(locked, 12.0)
-        val expected = ExposureMath.apertureFor(12.0, state.shutter, state.iso)
-        assertTrue(abs(state.aperture - expected) < expected * 0.12)
+    fun `selecting a drum hands it the free slot`() {
+        val state = base.selectFree(Param.ISO)
+        assertEquals(Param.ISO, state.freeParam)
+        assertEquals(Param.SHUTTER, state.lastRotated)
+
+        val solved = ExposureRules.applyMeasurement(state, 12.0).copy(measuredEv100 = 12.0)
+        assertEquals(1.0 / 125.0, solved.shutter, 1e-9)
+        assertEquals(2.8f, solved.aperture, 1e-6f)
+        assertTrue(abs(solved.deviationEv!!) < 0.2)
     }
 
     @Test
-    fun `locking aperture and shutter solves the iso`() {
-        val locked = base.copy(locked = setOf(Param.APERTURE, Param.SHUTTER))
-        val state = ExposureRules.applyMeasurement(locked, 12.0)
-        val expected = ExposureMath.isoFor(12.0, state.aperture.toDouble(), state.shutter)
-        assertTrue(abs(state.iso - expected) <= expected * 0.15 + 25)
-    }
+    fun `the free slot follows the rotation order`() {
+        val first = base.withShutter(1.0 / 60.0)
+        assertEquals(Param.ISO, first.freeParam)
 
-    @Test
-    fun `three locks keep the chosen values`() {
-        val locked = base.copy(locked = setOf(Param.APERTURE, Param.SHUTTER, Param.ISO))
-        val state = ExposureRules.applyMeasurement(locked, 12.0)
-        assertEquals(base.aperture, state.aperture, 1e-6f)
-        assertEquals(base.shutter, state.shutter, 1e-12)
-        assertEquals(base.iso.toFloat(), state.iso.toFloat(), 1e-6f)
+        val second = first.withIso(400)
+        assertEquals(Param.SHUTTER, second.freeParam)
+        assertEquals(Param.ISO, second.lastRotated)
+
+        val third = second.withShutter(1.0 / 250.0)
+        assertEquals(Param.ISO, third.freeParam)
+        assertEquals(Param.SHUTTER, third.lastRotated)
     }
 
     @Test
@@ -69,17 +78,12 @@ class ExposureRulesTest {
     }
 
     @Test
-    fun `stepping a parameter pins it`() {
-        val state = ExposureRules.step(base, Param.ISO, up = true)
-        assertTrue(Param.ISO in state.locked)
-        assertEquals(125, state.iso)
-    }
-
-    @Test
-    fun `toggling a lock twice restores the free state`() {
-        val locked = ExposureRules.toggleLock(base, Param.ISO)
-        val unlocked = ExposureRules.toggleLock(locked, Param.ISO)
-        assertTrue(unlocked.locked.isEmpty())
+    fun `switching mode returns to the automatic shutter`() {
+        val state = base.withIso(400).selectFree(Param.APERTURE)
+        val switched = state.withMode(MeterMode.CAMERA)
+        assertEquals(Param.SHUTTER, switched.freeParam)
+        assertEquals(Param.ISO, switched.lastRotated)
+        assertEquals(null, switched.measuredEv100)
     }
 
     @Test
@@ -89,24 +93,15 @@ class ExposureRulesTest {
     }
 
     @Test
-    fun `a pinned shutter keeps its value and solves iso`() {
-        val pinned = base.copy(
-            aperture = 1.4f,
-            shutter = 1.0 / 400.0,
-            iso = 100,
-            locked = setOf(Param.SHUTTER),
-        )
-        val state = ExposureRules.applyMeasurement(pinned, 9.6)
-        assertEquals(1.0 / 400.0, state.shutter, 1e-9)
-        assertTrue("iso was ${state.iso}", state.iso in 80..125)
+    fun `locked contains the two fixed drums only`() {
+        val state = base.selectFree(Param.ISO)
+        assertEquals(setOf(Param.APERTURE, Param.SHUTTER), state.locked)
     }
 
     @Test
-    fun `stepping the shutter survives the next meter update`() {
-        // up = more exposure = a longer shutter time.
-        val stepped = ExposureRules.step(base.copy(aperture = 1.4f), Param.SHUTTER, up = true)
-        assertTrue(stepped.shutter > base.shutter)
-        val after = ExposureRules.applyMeasurement(stepped, 9.6)
-        assertEquals(stepped.shutter, after.shutter, 1e-9)
+    fun `a balanced state survives a small meter drift`() {
+        val state = ExposureRules.applyMeasurement(base, 12.0).copy(measuredEv100 = 12.0)
+        val drifted = ExposureRules.applyMeasurement(state, 12.1).copy(measuredEv100 = 12.1)
+        assertTrue(drifted.isBalanced)
     }
 }
