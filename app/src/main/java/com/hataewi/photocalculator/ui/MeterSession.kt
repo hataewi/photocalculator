@@ -158,7 +158,14 @@ class MeterSession(
     fun setMode(mode: MeterMode) {
         if (exposure.mode == mode) return
         cameraError = null
-        exposure = exposure.withMode(mode)
+        // Manual mode starts from the EV that was just measured, so switching to it
+        // does not jump the computed drum to an unrelated value.
+        val manualSeed = if (mode == MeterMode.MANUAL) {
+            exposure.measuredEv100 ?: exposure.manualEv100
+        } else {
+            exposure.manualEv100
+        }
+        exposure = exposure.withMode(mode).copy(manualEv100 = manualSeed)
         smoothedEv = null
         recompute(force = true)
     }

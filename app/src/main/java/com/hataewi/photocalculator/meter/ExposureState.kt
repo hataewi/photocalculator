@@ -75,13 +75,13 @@ data class ExposureState(
             copy(freeParam = param, recency = touchedOrder(param))
         }
 
+    /**
+     * Changing the measuring mode keeps the drum layout and the values the user
+     * set; only the measurement itself is dropped, so the next reading of the new
+     * source drives the computed drum.
+     */
     fun withMode(mode: MeterMode): ExposureState =
-        copy(
-            mode = mode,
-            freeParam = Param.SHUTTER,
-            recency = DEFAULT_RECENCY,
-            measuredEv100 = null,
-        )
+        copy(mode = mode, measuredEv100 = null)
 
     /**
      * Turning [param] fixes it at the chosen value. If it was the free drum, the

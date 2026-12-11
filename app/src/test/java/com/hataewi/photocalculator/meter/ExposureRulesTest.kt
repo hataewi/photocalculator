@@ -91,11 +91,15 @@ class ExposureRulesTest {
     }
 
     @Test
-    fun `switching mode returns to the automatic shutter`() {
+    fun `switching mode keeps the drum layout and the values`() {
         val state = base.withIso(400).selectFree(Param.APERTURE)
-        val switched = state.withMode(MeterMode.CAMERA)
-        assertEquals(Param.SHUTTER, switched.freeParam)
-        assertEquals(ExposureState.DEFAULT_RECENCY, switched.recency)
+        val switched = state.withMode(MeterMode.AMBIENT)
+        assertEquals(MeterMode.AMBIENT, switched.mode)
+        assertEquals(Param.APERTURE, switched.freeParam)
+        assertEquals(state.recency, switched.recency)
+        assertEquals(state.iso, switched.iso)
+        assertEquals(state.shutter, switched.shutter, 1e-12)
+        assertEquals(state.aperture, switched.aperture, 1e-6f)
         assertEquals(null, switched.measuredEv100)
     }
 
