@@ -23,8 +23,6 @@
     <string name="lock_aperture">Зафиксировать диафрагму</string>
     <string name="lock_shutter">Зафиксировать выдержку</string>
     <string name="lock_iso">Зафиксировать ISO</string>
-    <string name="step_up">Следующее значение</string>
-    <string name="step_down">Предыдущее значение</string>
 
     <string name="deviation_matched">Экспозиция совпадает</string>
     <string name="deviation_value">%1$s EV</string>
@@ -62,4 +60,6 @@
     <string name="settings_close">Закрыть</string>
     <string name="settings_reset">Сбросить коррекцию</string>
     <string name="open_settings">Настройки</string>
+    <string name="histogram_toggle">Гистограмма</string>
+    <string name="reset_locks">Сбросить замки</string>
 </resources>

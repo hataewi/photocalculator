@@ -23,9 +23,9 @@
 - **Live reflected-light meter.** The camera's own auto-exposure (`SENSOR_EXPOSURE_TIME`, `SENSOR_SENSITIVITY`) is converted to EV<sub>100</sub> in real time, with a frame-brightness fallback on devices that expose no AE result.
 - **Incident meter.** The ambient light sensor gives an EV reading in lux-based mode, for the classic incident measurement.
 - **Manual mode.** Type the EV yourself when there is nothing to meter.
-- **Parameter locks.** Pin aperture, shutter, ISO or any pair; the app solves the remaining value on every meter update. Values step in the standard 1/3-stop scale.
-- **Simulated frame.** Freeze a frame, change the settings, and see the result as if the exposure had been made differently - the histogram is recomputed from the simulated image.
-- **Histogram.** 256-bin luminance histogram of the live analysis stream, log-scaled, no charting library.
+- **Three parameter wheels.** Shutter, aperture and ISO sit on vertical drums under labelled headers; turning a drum pins that value and the app solves the rest on every meter update. The lock icon in each header pins a parameter without touching its value.
+- **Simulated frame.** Freeze a frame, turn the drums, and see the result as if the exposure had been made differently - the histogram is recomputed from the simulated image.
+- **Histogram.** 256-bin luminance histogram of the live analysis stream, log-scaled, one tap away in the colour-temperature bar.
 - **Colour temperature.** Grey-world estimate of the scene illuminant with McCamy's formula, shown in kelvin.
 - **Saving.** Writes a JPEG into `Pictures/PhotoCalculator` with EXIF (`ExposureTime`, `FNumber`, `ISO`, date) and, if you allow it, the GPS position. Optional burned-in settings strip.
 - **Five languages.** English by default, with Russian, French, Spanish and German switchable inside the app (and in the system per-app language settings on Android 13+).
@@ -39,6 +39,10 @@
 | Español | Deutsch | Simulation |
 |:--:|:--:|:--:|
 | <img src="docs/screenshots/es-meter.png" width="240"> | <img src="docs/screenshots/de-meter.png" width="240"> | <img src="docs/screenshots/en-simulate.png" width="240"> |
+
+| Histogram | Settings | Permissions |
+|:--:|:--:|:--:|
+| <img src="docs/screenshots/en-histogram.png" width="240"> | <img src="docs/screenshots/en-settings.png" width="240"> | <img src="docs/screenshots/en-permission.png" width="240"> |
 
 The screenshots were taken on the Android emulator, so the "scene" is the emulator's virtual camera.
 

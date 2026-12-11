@@ -23,8 +23,6 @@
     <string name="lock_aperture">Verrouiller l\'ouverture</string>
     <string name="lock_shutter">Verrouiller la vitesse</string>
     <string name="lock_iso">Verrouiller l\'ISO</string>
-    <string name="step_up">Valeur suivante</string>
-    <string name="step_down">Valeur précédente</string>
 
     <string name="deviation_matched">Exposition correcte</string>
     <string name="deviation_value">%1$s EV</string>
@@ -62,4 +60,6 @@
     <string name="settings_close">Fermer</string>
     <string name="settings_reset">Réinitialiser le calibrage</string>
     <string name="open_settings">Réglages</string>
+    <string name="histogram_toggle">Histogramme</string>
+    <string name="reset_locks">Réinitialiser les verrous</string>
 </resources>

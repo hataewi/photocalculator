@@ -3,9 +3,12 @@ package com.hataewi.photocalculator.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,26 +17,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Button
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,11 +47,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -58,18 +65,22 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import com.hataewi.photocalculator.R
 import com.hataewi.photocalculator.capture.FrameSimulator
+import com.hataewi.photocalculator.meter.ExposureState
 import com.hataewi.photocalculator.meter.MeterMode
 import com.hataewi.photocalculator.meter.Param
+import com.hataewi.photocalculator.meter.Stops
 import com.hataewi.photocalculator.settings.AppPrefs
 import com.hataewi.photocalculator.ui.theme.Accent
-import com.hataewi.photocalculator.ui.theme.Background
+import com.hataewi.photocalculator.ui.theme.Bad
 import com.hataewi.photocalculator.ui.theme.Good
-import com.hataewi.photocalculator.ui.theme.Outline
-import com.hataewi.photocalculator.ui.theme.SurfaceDark
-import com.hataewi.photocalculator.ui.theme.SurfaceElevated
 import com.hataewi.photocalculator.ui.theme.TextMuted
 import com.hataewi.photocalculator.ui.theme.TextPrimary
+import java.util.Locale
 import kotlin.math.abs
+
+private val PanelColor = Color(0xFF0A0A0D)
+private val PanelDivider = Color(0xFF232329)
+private val Glass = Color(0x99000000)
 
 @Composable
 fun MeterScreen(
@@ -82,32 +93,11 @@ fun MeterScreen(
     val lifecycleOwner = context as? LifecycleOwner
     val state = session.exposure
     val snackbar = remember { SnackbarHostState() }
-
-    LaunchedEffect(session.message) {
-        session.message?.let {
-            snackbar.showSnackbar(it)
-            session.dismissMessage()
-        }
-    }
+    var showHistogram by remember { mutableStateOf(false) }
 
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        session.savePhoto(granted) { }
-    }
-
-    val onSave: () -> Unit = {
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (granted || prefs.locationAsked) {
-            session.savePhoto(granted) { }
-        } else {
-            prefs.locationAsked = true
-            locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
-    }
+    ) { granted -> session.savePhoto(granted) { } }
 
     val onShare: () -> Unit = {
         val uri = session.lastSavedUri
@@ -123,114 +113,255 @@ fun MeterScreen(
         }
     }
 
-    Scaffold(
-        containerColor = Background,
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp),
-        ) {
-            Header(onOpenSettings)
-            EvBlock(state, session)
-            ModeChips(state.mode) { session.setMode(it) }
-            Spacer(Modifier.height(10.dp))
-            PreviewArea(
-                modifier = Modifier.weight(1f),
-                session = session,
-                lifecycleOwner = lifecycleOwner,
-                state = state,
-            )
-            Spacer(Modifier.height(6.dp))
-            Parameters(state, session)
-            Spacer(Modifier.height(6.dp))
-            Actions(
-                frozen = session.frozen != null,
-                onFreeze = session::toggleFrozen,
-                onSave = onSave,
-                onShare = onShare,
-            )
-            Spacer(Modifier.height(10.dp))
+    val onSave: () -> Unit = {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted || prefs.locationAsked) {
+            session.savePhoto(granted) { }
+        } else {
+            prefs.locationAsked = true
+            locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         }
     }
-}
 
-@Composable
-private fun Header(onOpenSettings: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.app_name),
-            color = TextPrimary,
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f),
+    LaunchedEffect(session.message) {
+        val text = session.message ?: return@LaunchedEffect
+        val action = if (session.lastSavedUri != null) {
+            resources.getString(R.string.action_share)
+        } else {
+            null
+        }
+        val result = snackbar.showSnackbar(message = text, actionLabel = action)
+        if (result == SnackbarResult.ActionPerformed) onShare()
+        session.dismissMessage()
+    }
+
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            PreviewContent(session, lifecycleOwner, state, Modifier.fillMaxSize())
+            FramingOverlay(Modifier.fillMaxSize())
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                ModeChips(state.mode) { session.setMode(it) }
+                Spacer(Modifier.height(10.dp))
+                EvBadge(state, session, resources)
+                if (session.frozen != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.sim_banner, simulationLabel(state, resources)),
+                        color = Accent,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Glass)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
+            }
+
+            session.cameraError?.let { error ->
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(Glass)
+                        .padding(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.camera_error, error),
+                        color = Bad,
+                        fontSize = 12.sp,
+                    )
+                    Text(
+                        text = stringResource(R.string.action_retry),
+                        color = Accent,
+                        fontSize = 13.sp,
+                        modifier = Modifier
+                            .padding(top = 6.dp)
+                            .clickable { session.retryCamera() },
+                    )
+                }
+            }
+
+            SnackbarHost(
+                hostState = snackbar,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+            )
+        }
+
+        ControlPanel(
+            state = state,
+            session = session,
+            resources = resources,
+            showHistogram = showHistogram,
+            onToggleHistogram = { showHistogram = !showHistogram },
+            onFreeze = session::toggleFrozen,
+            onSave = onSave,
+            onOpenSettings = onOpenSettings,
         )
-        IconButton(onClick = onOpenSettings) {
-            Icon(
-                Icons.Filled.Settings,
-                contentDescription = stringResource(R.string.open_settings),
-                tint = TextMuted,
+    }
+}
+
+@Composable
+private fun PreviewContent(
+    session: MeterSession,
+    lifecycleOwner: LifecycleOwner?,
+    state: ExposureState,
+    modifier: Modifier = Modifier,
+) {
+    val frozen = session.frozen
+    val previewSource = remember(frozen) { frozen?.bitmap?.let { scaleForSimulation(it) } }
+    val deviation = state.deviationEv ?: 0.0
+    val simulated = remember(previewSource, deviation) {
+        previewSource?.let { FrameSimulator.apply(it, deviation) }
+    }
+
+    Box(modifier) {
+        if (lifecycleOwner != null) {
+            AndroidView(
+                factory = { ctx ->
+                    PreviewView(ctx).apply {
+                        scaleType = PreviewView.ScaleType.FILL_CENTER
+                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                        session.attach(this, lifecycleOwner)
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        simulated?.let { image ->
+            Image(
+                bitmap = image.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
             )
         }
     }
 }
 
+/** Corner brackets and the centre crosshair, like a viewfinder. */
 @Composable
-private fun EvBlock(state: com.hataewi.photocalculator.meter.ExposureState, session: MeterSession) {
-    val resources = LocalContext.current.resources
+private fun FramingOverlay(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val inset = 16.dp.toPx()
+        val arm = 26.dp.toPx()
+        val stroke = 1.6.dp.toPx()
+        val color = Color.White.copy(alpha = 0.6f)
+
+        fun bracket(x: Float, y: Float, dx: Float, dy: Float) {
+            drawLine(color, Offset(x, y), Offset(x + dx * arm, y), stroke, StrokeCap.Square)
+            drawLine(color, Offset(x, y), Offset(x, y + dy * arm), stroke, StrokeCap.Square)
+        }
+        bracket(inset, inset, 1f, 1f)
+        bracket(size.width - inset, inset, -1f, 1f)
+        bracket(inset, size.height - inset, 1f, -1f)
+        bracket(size.width - inset, size.height - inset, -1f, -1f)
+
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val gap = 4.dp.toPx()
+        val length = 10.dp.toPx()
+        val thin = 1.2.dp.toPx()
+        drawLine(color, Offset(cx - gap - length, cy), Offset(cx - gap, cy), thin)
+        drawLine(color, Offset(cx + gap, cy), Offset(cx + gap + length, cy), thin)
+        drawLine(color, Offset(cx, cy - gap - length), Offset(cx, cy - gap), thin)
+        drawLine(color, Offset(cx, cy + gap), Offset(cx, cy + gap + length), thin)
+    }
+}
+
+@Composable
+private fun ModeChips(mode: MeterMode, onSelect: (MeterMode) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        ModeChip(stringResource(R.string.meter_mode_camera), mode == MeterMode.CAMERA) {
+            onSelect(MeterMode.CAMERA)
+        }
+        ModeChip(stringResource(R.string.meter_mode_ambient), mode == MeterMode.AMBIENT) {
+            onSelect(MeterMode.AMBIENT)
+        }
+        ModeChip(stringResource(R.string.meter_mode_manual), mode == MeterMode.MANUAL) {
+            onSelect(MeterMode.MANUAL)
+        }
+    }
+}
+
+@Composable
+private fun ModeChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        text = text,
+        color = if (selected) Accent else TextPrimary.copy(alpha = 0.75f),
+        fontSize = 11.sp,
+        modifier = Modifier
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (selected) Color(0xCC1C1C22) else Glass)
+            .border(1.dp, if (selected) Accent.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.12f), RoundedCornerShape(7.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    )
+}
+
+@Composable
+private fun EvBadge(state: ExposureState, session: MeterSession, resources: Resources) {
     val ev = state.effectiveEv100
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Bottom,
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Glass)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
-        Column(Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = stringResource(R.string.label_ev),
                 color = TextMuted,
-                fontSize = 11.sp,
-                letterSpacing = 3.sp,
+                fontSize = 10.sp,
+                letterSpacing = 2.sp,
+                modifier = Modifier.padding(bottom = 4.dp),
             )
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = ev?.let { Format.ev(resources, it) } ?: "—",
                 color = Accent,
-                fontSize = 42.sp,
+                fontSize = 26.sp,
                 fontFamily = FontFamily.Monospace,
-                lineHeight = 44.sp,
             )
-            Text(
-                text = sourceLabel(session, state.mode),
-                color = TextMuted,
-                fontSize = 11.sp,
-            )
-        }
-        Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 4.dp)) {
             val deviation = state.deviationEv
-            val balanced = state.isBalanced
-            val label = when {
-                deviation == null -> ""
-                balanced -> stringResource(R.string.deviation_matched)
-                else -> stringResource(
-                    R.string.deviation_value,
-                    (if (deviation > 0) "+" else "") + Format.ev(resources, deviation),
-                )
-            }
-            Text(
-                text = label,
-                color = if (balanced) Good else Accent,
-                fontSize = 13.sp,
-                fontFamily = FontFamily.Monospace,
-            )
-            if (state.outOfRange) {
+            if (deviation != null) {
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.out_of_range),
-                    color = MaterialTheme.colorScheme.error,
+                    text = if (state.isBalanced) {
+                        stringResource(R.string.deviation_matched)
+                    } else {
+                        stringResource(
+                            R.string.deviation_value,
+                            (if (deviation > 0) "+" else "") + Format.ev(resources, deviation),
+                        )
+                    },
+                    color = if (state.isBalanced) Good else Accent,
                     fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
+        }
+        Text(
+            text = sourceLabel(session, state.mode),
+            color = TextMuted,
+            fontSize = 10.sp,
+        )
+        if (state.outOfRange) {
+            Text(
+                text = stringResource(R.string.out_of_range),
+                color = Bad,
+                fontSize = 10.sp,
+            )
         }
     }
 }
@@ -255,315 +386,310 @@ private fun sourceLabel(session: MeterSession, mode: MeterMode): String = when (
 }
 
 @Composable
-private fun ModeChips(mode: MeterMode, onSelect: (MeterMode) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        ModeChip(stringResource(R.string.meter_mode_camera), mode == MeterMode.CAMERA, Modifier.weight(1f)) {
-            onSelect(MeterMode.CAMERA)
-        }
-        ModeChip(stringResource(R.string.meter_mode_ambient), mode == MeterMode.AMBIENT, Modifier.weight(1f)) {
-            onSelect(MeterMode.AMBIENT)
-        }
-        ModeChip(stringResource(R.string.meter_mode_manual), mode == MeterMode.MANUAL, Modifier.weight(1f)) {
-            onSelect(MeterMode.MANUAL)
-        }
-    }
-}
-
-@Composable
-private fun ModeChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(
-        modifier = modifier
-            .height(34.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) Accent.copy(alpha = 0.18f) else SurfaceDark)
-            .border(1.dp, if (selected) Accent else Outline, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            color = if (selected) Accent else TextMuted,
-            fontSize = 12.sp,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun PreviewArea(
-    modifier: Modifier,
+private fun ControlPanel(
+    state: ExposureState,
     session: MeterSession,
-    lifecycleOwner: LifecycleOwner?,
-    state: com.hataewi.photocalculator.meter.ExposureState,
+    resources: Resources,
+    showHistogram: Boolean,
+    onToggleHistogram: () -> Unit,
+    onFreeze: () -> Unit,
+    onSave: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
-    val resources = LocalContext.current.resources
-    val frozen = session.frozen
-    val previewSource = remember(frozen) { frozen?.bitmap?.let { scaleForSimulation(it) } }
-    val deviation = state.deviationEv ?: 0.0
-    val simulated = remember(previewSource, deviation) {
-        previewSource?.let { FrameSimulator.apply(it, deviation) }
-    }
-    val bins = remember(simulated, session.histogram) {
-        simulated?.let { FrameSimulator.histogram(it, step = 4) } ?: session.histogram
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(SurfaceDark),
-    ) {
-        if (lifecycleOwner != null) {
-            AndroidView(
-                factory = { ctx ->
-                    PreviewView(ctx).apply {
-                        scaleType = PreviewView.ScaleType.FILL_CENTER
-                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                        session.attach(this, lifecycleOwner)
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-
-        simulated?.let { image ->
-            androidx.compose.foundation.Image(
-                bitmap = image.asImageBitmap(),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-        }
-
-        // Centre spot
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val radius = size.minDimension * 0.11f
-            drawCircle(
-                color = Color.White.copy(alpha = 0.55f),
-                radius = radius,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5f),
-            )
-            drawLine(
-                color = Color.White.copy(alpha = 0.35f),
-                start = androidx.compose.ui.geometry.Offset(size.width / 2 - radius * 0.35f, size.height / 2),
-                end = androidx.compose.ui.geometry.Offset(size.width / 2 + radius * 0.35f, size.height / 2),
-                strokeWidth = 2f,
-            )
-        }
-
-        // Colour temperature
-        Text(
-            text = Format.cct(resources, session.cct),
-            color = TextPrimary,
-            fontSize = 12.sp,
-            fontFamily = FontFamily.Monospace,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(10.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color(0x99000000))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-
-        if (frozen != null) {
-            val settings = listOf(
-                Format.aperture(resources, state.aperture),
-                Format.shutter(resources, state.shutter),
-                Format.iso(resources, state.iso),
-            ).joinToString(" · ")
-            Text(
-                text = stringResource(R.string.sim_banner, settings),
-                color = Accent,
-                fontSize = 12.sp,
-                fontFamily = FontFamily.Monospace,
+    Column(Modifier.fillMaxWidth().background(PanelColor)) {
+        if (showHistogram) {
+            HistogramView(
+                bins = session.histogram,
                 modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(10.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0x99000000))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .fillMaxWidth()
+                    .height(84.dp)
+                    .background(Color(0xFF050507))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
             )
+            PanelDivider()
         }
 
         if (state.mode == MeterMode.MANUAL) {
-            Column(
-                modifier = Modifier.align(Alignment.Center).fillMaxWidth(0.8f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = stringResource(R.string.label_ev) + " " + Format.ev(resources, state.manualEv100),
-                    color = TextPrimary,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 18.sp,
+            ManualEvRow(state, session, resources)
+            PanelDivider()
+        }
+
+        // Colour temperature bar
+        Row(
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = session::clearLocks) {
+                Icon(
+                    Icons.Filled.Refresh,
+                    contentDescription = stringResource(R.string.reset_locks),
+                    tint = TextMuted.copy(alpha = 0.75f),
+                    modifier = Modifier.size(19.dp),
                 )
-                Slider(
-                    value = state.manualEv100.toFloat(),
-                    onValueChange = { session.setManualEv(it.toDouble()) },
-                    valueRange = -2f..20f,
+            }
+            Text(
+                text = Format.cct(resources, session.cct),
+                color = TextPrimary,
+                fontSize = 19.sp,
+                fontFamily = FontFamily.Monospace,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            val histogramLabel = stringResource(R.string.histogram_toggle)
+            IconButton(
+                onClick = onToggleHistogram,
+                modifier = Modifier.semantics { contentDescription = histogramLabel },
+            ) {
+                HistogramGlyph(
+                    tint = if (showHistogram) Accent else TextMuted.copy(alpha = 0.75f),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
+        PanelDivider()
 
-        if (bins.isNotEmpty()) {
-            HistogramView(
-                bins = bins,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(10.dp)
-                    .fillMaxWidth(0.62f)
-                    .height(56.dp)
-                    .clip(RoundedCornerShape(8.dp)),
+        // Column headers with lock toggles
+        Row(Modifier.fillMaxWidth().height(36.dp)) {
+            HeaderCell(
+                label = stringResource(R.string.label_shutter),
+                locked = Param.SHUTTER in state.locked,
+                description = stringResource(R.string.lock_shutter),
+                onClick = { session.toggleLock(Param.SHUTTER) },
+                modifier = Modifier.weight(1f),
+            )
+            VerticalRule()
+            HeaderCell(
+                label = stringResource(R.string.label_aperture),
+                locked = Param.APERTURE in state.locked,
+                description = stringResource(R.string.lock_aperture),
+                onClick = { session.toggleLock(Param.APERTURE) },
+                modifier = Modifier.weight(1f),
+            )
+            VerticalRule()
+            HeaderCell(
+                label = stringResource(R.string.label_iso),
+                locked = Param.ISO in state.locked,
+                description = stringResource(R.string.lock_iso),
+                onClick = { session.toggleLock(Param.ISO) },
+                modifier = Modifier.weight(1f),
             )
         }
+        PanelDivider()
 
-        session.cameraError?.let { error ->
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(Color(0xCC000000))
-                    .padding(12.dp),
+        // Wheels
+        Row(Modifier.fillMaxWidth().height(190.dp)) {
+            val shutterLabels = remember(resources) {
+                Stops.shutters.map { Format.shutterWheel(resources, it) }
+            }
+            val apertureLabels = remember(resources) {
+                Stops.apertures.map { Format.apertureWheel(resources, it) }
+            }
+            val isoLabels = remember(resources) { Stops.isos.map { it.toString() } }
+
+            WheelPicker(
+                labels = shutterLabels,
+                selectedIndex = Stops.shutters.indexOf(state.shutter).coerceAtLeast(0),
+                onSelected = { session.setShutter(Stops.shutters[it]) },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+            VerticalRule()
+            WheelPicker(
+                labels = apertureLabels,
+                selectedIndex = Stops.apertures.indexOf(state.aperture).coerceAtLeast(0),
+                onSelected = { session.setAperture(Stops.apertures[it]) },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+            VerticalRule()
+            WheelPicker(
+                labels = isoLabels,
+                selectedIndex = Stops.isos.indexOf(state.iso).coerceAtLeast(0),
+                onSelected = { session.setIso(Stops.isos[it]) },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+        }
+        PanelDivider()
+
+        // Actions
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .height(58.dp)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val freezeLabel = stringResource(
+                if (session.frozen != null) R.string.action_resume else R.string.action_freeze,
+            )
+            IconButton(
+                onClick = onFreeze,
+                modifier = Modifier.semantics { contentDescription = freezeLabel },
             ) {
-                Text(
-                    text = stringResource(R.string.camera_error, error),
-                    color = MaterialTheme.colorScheme.error,
-                    fontSize = 12.sp,
-                )
-                Spacer(Modifier.height(6.dp))
-                OutlinedButton(onClick = session::retryCamera) {
-                    Text(stringResource(R.string.action_retry))
+                if (session.frozen != null) {
+                    Icon(
+                        Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        tint = TextPrimary,
+                    )
+                } else {
+                    PauseGlyph(tint = TextPrimary)
                 }
             }
+            val saveLabel = stringResource(R.string.action_save)
+            IconButton(
+                onClick = onSave,
+                modifier = Modifier.semantics { contentDescription = saveLabel },
+            ) {
+                DownloadGlyph(tint = TextPrimary)
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    Icons.Filled.Settings,
+                    contentDescription = stringResource(R.string.open_settings),
+                    tint = TextMuted,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun Parameters(
-    state: com.hataewi.photocalculator.meter.ExposureState,
-    session: MeterSession,
-) {
-    val resources = LocalContext.current.resources
-    Column {
-        ParameterRow(
-            label = stringResource(R.string.label_aperture),
-            value = Format.aperture(resources, state.aperture),
-            locked = Param.APERTURE in state.locked,
-            lockDescription = stringResource(R.string.lock_aperture),
-            onStepDown = { session.step(Param.APERTURE, false) },
-            onStepUp = { session.step(Param.APERTURE, true) },
-            onToggleLock = { session.toggleLock(Param.APERTURE) },
-        )
-        ParameterRow(
-            label = stringResource(R.string.label_shutter),
-            value = Format.shutter(resources, state.shutter),
-            locked = Param.SHUTTER in state.locked,
-            lockDescription = stringResource(R.string.lock_shutter),
-            onStepDown = { session.step(Param.SHUTTER, false) },
-            onStepUp = { session.step(Param.SHUTTER, true) },
-            onToggleLock = { session.toggleLock(Param.SHUTTER) },
-        )
-        ParameterRow(
-            label = stringResource(R.string.label_iso),
-            value = Format.iso(resources, state.iso),
-            locked = Param.ISO in state.locked,
-            lockDescription = stringResource(R.string.lock_iso),
-            onStepDown = { session.step(Param.ISO, false) },
-            onStepUp = { session.step(Param.ISO, true) },
-            onToggleLock = { session.toggleLock(Param.ISO) },
-        )
-    }
-}
-
-@Composable
-private fun ParameterRow(
-    label: String,
-    value: String,
-    locked: Boolean,
-    lockDescription: String,
-    onStepDown: () -> Unit,
-    onStepUp: () -> Unit,
-    onToggleLock: () -> Unit,
-) {
+private fun ManualEvRow(state: ExposureState, session: MeterSession, resources: Resources) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(50.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(SurfaceElevated.copy(alpha = 0.5f))
-            .padding(horizontal = 12.dp),
+        modifier = Modifier.fillMaxWidth().height(46.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
+        StepText("−") { session.setManualEv((state.manualEv100 - 0.1).coerceAtLeast(-2.0)) }
         Text(
-            text = label,
-            color = TextMuted,
-            fontSize = 13.sp,
-            modifier = Modifier.width(96.dp),
-        )
-        StepButton(text = "−", description = stringResource(R.string.step_down), onClick = onStepDown)
-        Text(
-            text = value,
+            text = stringResource(R.string.label_ev) + " " + Format.ev(resources, state.manualEv100),
             color = TextPrimary,
-            fontSize = 19.sp,
             fontFamily = FontFamily.Monospace,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f),
+            fontSize = 16.sp,
+            modifier = Modifier.padding(horizontal = 18.dp),
         )
-        StepButton(text = "+", description = stringResource(R.string.step_up), onClick = onStepUp)
-        IconButton(onClick = onToggleLock, modifier = Modifier.size(40.dp)) {
-            Icon(
-                Icons.Filled.Lock,
-                contentDescription = lockDescription,
-                tint = if (locked) Accent else TextMuted.copy(alpha = 0.4f),
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        StepText("+") { session.setManualEv((state.manualEv100 + 0.1).coerceAtMost(20.0)) }
     }
 }
 
 @Composable
-private fun StepButton(text: String, description: String, onClick: () -> Unit) {
-    Box(
+private fun StepText(text: String, onClick: () -> Unit) {
+    Text(
+        text = text,
+        color = Accent,
+        fontSize = 22.sp,
+        fontFamily = FontFamily.Monospace,
         modifier = Modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text = text, color = TextPrimary, fontSize = 22.sp)
-    }
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 4.dp),
+    )
 }
 
 @Composable
-private fun Actions(
-    frozen: Boolean,
-    onFreeze: () -> Unit,
-    onSave: () -> Unit,
-    onShare: () -> Unit,
+private fun HeaderCell(
+    label: String,
+    locked: Boolean,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OutlinedButton(onClick = onFreeze, modifier = Modifier.weight(1f)) {
-            Text(stringResource(if (frozen) R.string.action_resume else R.string.action_freeze))
-        }
-        Button(onClick = onSave, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.action_save))
-        }
-        IconButton(onClick = onShare) {
-            Icon(
-                Icons.Filled.Share,
-                contentDescription = stringResource(R.string.action_share),
-                tint = TextMuted,
+        Text(
+            text = label.uppercase(Locale.getDefault()),
+            color = if (locked) Accent else TextMuted,
+            fontSize = 10.sp,
+            letterSpacing = 1.sp,
+            maxLines = 1,
+        )
+        Spacer(Modifier.width(5.dp))
+        Icon(
+            Icons.Filled.Lock,
+            contentDescription = description,
+            tint = if (locked) Accent else TextMuted.copy(alpha = 0.45f),
+            modifier = Modifier.size(12.dp),
+        )
+    }
+}
+
+@Composable
+private fun VerticalRule() {
+    Box(Modifier.width(1.dp).fillMaxHeight().background(PanelDivider))
+}
+
+@Composable
+private fun PanelDivider() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(PanelDivider))
+}
+
+@Composable
+private fun PauseGlyph(tint: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.width(4.dp).height(18.dp).background(tint, RoundedCornerShape(1.dp)))
+        Box(Modifier.width(4.dp).height(18.dp).background(tint, RoundedCornerShape(1.dp)))
+    }
+}
+
+@Composable
+private fun DownloadGlyph(tint: Color) {
+    Canvas(Modifier.size(22.dp)) {
+        val stroke = 1.9.dp.toPx()
+        val cx = size.width / 2f
+        drawLine(tint, Offset(cx, 2.dp.toPx()), Offset(cx, size.height * 0.62f), stroke, StrokeCap.Round)
+        drawLine(
+            tint,
+            Offset(cx - 5.dp.toPx(), size.height * 0.45f),
+            Offset(cx, size.height * 0.62f),
+            stroke,
+            StrokeCap.Round,
+        )
+        drawLine(
+            tint,
+            Offset(cx + 5.dp.toPx(), size.height * 0.45f),
+            Offset(cx, size.height * 0.62f),
+            stroke,
+            StrokeCap.Round,
+        )
+        drawLine(
+            tint,
+            Offset(3.dp.toPx(), size.height * 0.82f),
+            Offset(size.width - 3.dp.toPx(), size.height * 0.82f),
+            stroke,
+            StrokeCap.Round,
+        )
+    }
+}
+
+@Composable
+private fun HistogramGlyph(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val bars = floatArrayOf(0.35f, 0.7f, 0.5f, 0.9f)
+        val gap = size.width * 0.12f
+        val barWidth = (size.width - gap * (bars.size - 1)) / bars.size
+        bars.forEachIndexed { index, height ->
+            val left = index * (barWidth + gap)
+            drawLine(
+                tint,
+                Offset(left + barWidth / 2f, size.height),
+                Offset(left + barWidth / 2f, size.height * (1f - height)),
+                barWidth,
+                StrokeCap.Round,
             )
         }
     }
 }
+
+private fun simulationLabel(state: ExposureState, resources: Resources): String = listOf(
+    Format.aperture(resources, state.aperture),
+    Format.shutter(resources, state.shutter),
+    Format.iso(resources, state.iso),
+).joinToString(" · ")
 
 private fun scaleForSimulation(bitmap: android.graphics.Bitmap): android.graphics.Bitmap {
     val longest = maxOf(bitmap.width, bitmap.height)

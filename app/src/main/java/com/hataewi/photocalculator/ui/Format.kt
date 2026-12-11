@@ -31,6 +31,16 @@ object Format {
     fun iso(resources: Resources, iso: Int): String =
         resources.getString(R.string.value_iso, iso)
 
+    /** Wheel label for the aperture: just the number, as on a lens ring. */
+    fun apertureWheel(resources: Resources, aperture: Float): String =
+        numberFormat(resources).format(aperture)
+
+    /** Wheel label for the shutter: 1/125 or 2" (the quote marks whole seconds). */
+    fun shutterWheel(resources: Resources, seconds: Double): String {
+        if (seconds < 0.4) return "1/" + (1.0 / seconds).roundToInt()
+        return numberFormat(resources).format(seconds) + "\""
+    }
+
     fun ev(resources: Resources, value: Double): String =
         numberFormat(resources).format(value)
 

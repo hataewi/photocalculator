@@ -23,8 +23,6 @@
     <string name="lock_aperture">Bloquear apertura</string>
     <string name="lock_shutter">Bloquear velocidad</string>
     <string name="lock_iso">Bloquear ISO</string>
-    <string name="step_up">Valor siguiente</string>
-    <string name="step_down">Valor anterior</string>
 
     <string name="deviation_matched">Exposición correcta</string>
     <string name="deviation_value">%1$s EV</string>
@@ -62,4 +60,6 @@
     <string name="settings_close">Cerrar</string>
     <string name="settings_reset">Restablecer calibración</string>
     <string name="open_settings">Ajustes</string>
+    <string name="histogram_toggle">Histograma</string>
+    <string name="reset_locks">Restablecer bloqueos</string>
 </resources>

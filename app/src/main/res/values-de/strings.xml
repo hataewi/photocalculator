@@ -23,8 +23,6 @@
     <string name="lock_aperture">Blende sperren</string>
     <string name="lock_shutter">Zeit sperren</string>
     <string name="lock_iso">ISO sperren</string>
-    <string name="step_up">Nächster Wert</string>
-    <string name="step_down">Vorheriger Wert</string>
 
     <string name="deviation_matched">Belichtung stimmt</string>
     <string name="deviation_value">%1$s EV</string>
@@ -62,4 +60,6 @@
     <string name="settings_close">Schließen</string>
     <string name="settings_reset">Korrektur zurücksetzen</string>
     <string name="open_settings">Einstellungen</string>
+    <string name="histogram_toggle">Histogramm</string>
+    <string name="reset_locks">Sperren zurücksetzen</string>
 </resources>

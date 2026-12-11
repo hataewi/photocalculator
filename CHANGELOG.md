@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Redesigned the metering screen around the camera: full-bleed preview with viewfinder
+  brackets and a centre crosshair, a dark control panel with the colour temperature,
+  three labelled wheels (shutter, aperture, ISO) and a compact action bar.
+- Lock toggles moved into the wheel headers; turning a wheel pins its value.
+- Exposure parameters now follow a smoothed measurement with a 0.2 EV dead band, so the
+  wheels do not jitter while the meter is running.
+- Histogram moved behind a toggle in the colour-temperature bar.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

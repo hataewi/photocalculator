@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.hataewi.photocalculator.settings.AppPrefs
@@ -38,6 +39,8 @@ import com.hataewi.photocalculator.ui.theme.PhotoCalculatorTheme
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The camera preview runs edge to edge; the panel insets itself instead.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         val prefs = AppPrefs(this)
         if (!prefs.languageInitialised) applyLanguage(prefs, AppPrefs.DEFAULT_LANGUAGE)
         setContent {

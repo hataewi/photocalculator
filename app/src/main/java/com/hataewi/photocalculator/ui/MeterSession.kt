@@ -32,6 +32,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /**
  * Owns everything that survives recomposition: the camera pipeline, the light
@@ -74,6 +75,8 @@ class MeterSession(
     private var apertureApplied = false
     private var lastPreview: PreviewView? = null
     private var lastOwner: LifecycleOwner? = null
+    private var smoothedEv: Double? = null
+    private var lastAppliedEv: Double? = null
 
     val sensorAvailable: Boolean get() = sensor?.available == true
 
@@ -129,11 +132,31 @@ class MeterSession(
         if (exposure.mode == mode) return
         cameraError = null
         exposure = exposure.withMode(mode)
-        recompute()
+        smoothedEv = null
+        lastAppliedEv = null
+        recompute(force = true)
     }
 
     fun toggleLock(param: Param) {
         exposure = ExposureRules.toggleLock(exposure, param)
+    }
+
+    /** Turning a wheel sets the value and pins it, exactly like turning a physical dial. */
+    fun setAperture(value: Float) = applyParameter { copy(aperture = value, locked = locked + Param.APERTURE) }
+
+    fun setShutter(value: Double) = applyParameter { copy(shutter = value, locked = locked + Param.SHUTTER) }
+
+    fun setIso(value: Int) = applyParameter { copy(iso = value, locked = locked + Param.ISO) }
+
+    fun clearLocks() {
+        exposure = exposure.copy(locked = emptySet())
+        recompute(force = true)
+    }
+
+    private inline fun applyParameter(transform: ExposureState.() -> ExposureState) {
+        val updated = exposure.transform()
+        val ev = updated.effectiveEv100
+        exposure = if (ev != null) ExposureRules.applyMeasurement(updated, ev) else updated
     }
 
     fun step(param: Param, up: Boolean) {
@@ -142,12 +165,12 @@ class MeterSession(
 
     fun setManualEv(value: Double) {
         exposure = exposure.copy(manualEv100 = value, mode = MeterMode.MANUAL)
-        recompute()
+        recompute(force = true)
     }
 
     fun refreshFromPrefs() {
         exposure = exposure.copy(baseIso = prefs.baseIso)
-        recompute()
+        recompute(force = true)
     }
 
     fun toggleFrozen() {
@@ -264,14 +287,30 @@ class MeterSession(
         if (exposure.mode == MeterMode.AMBIENT) recompute()
     }
 
-    private fun recompute() {
-        val ev = measuredEv() ?: return
-        exposure = ExposureRules.applyMeasurement(exposure.copy(measuredEv100 = ev), ev)
+    private fun recompute(force: Boolean = false) {
+        val raw = measuredEv() ?: return
+        val previous = smoothedEv
+        val ev = if (previous == null) raw else previous + (raw - previous) * SMOOTHING
+        smoothedEv = ev
+        exposure = exposure.copy(measuredEv100 = ev)
+
+        // The wheels must not jitter with every frame, so the parameters only move
+        // once the smoothed measurement leaves a small dead band.
+        val applied = lastAppliedEv
+        if (force || applied == null || abs(ev - applied) >= EV_DEADBAND) {
+            lastAppliedEv = ev
+            exposure = ExposureRules.applyMeasurement(exposure, ev)
+        }
     }
 
     private fun measuredEv(): Double? = when (exposure.mode) {
         MeterMode.CAMERA -> reading?.ev100?.let { it + prefs.calibrationEv }
         MeterMode.AMBIENT -> lux?.let { ExposureMath.luxToEv(it.toDouble()) + prefs.calibrationEv }
         MeterMode.MANUAL -> exposure.manualEv100
+    }
+
+    private companion object {
+        const val SMOOTHING = 0.3
+        const val EV_DEADBAND = 0.2
     }
 }

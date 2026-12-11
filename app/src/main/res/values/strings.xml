@@ -28,8 +28,6 @@
     <string name="lock_aperture">Lock aperture</string>
     <string name="lock_shutter">Lock shutter</string>
     <string name="lock_iso">Lock ISO</string>
-    <string name="step_up">Next value</string>
-    <string name="step_down">Previous value</string>
 
     <!-- Exposure feedback -->
     <string name="deviation_matched">Exposure matched</string>
@@ -76,4 +74,6 @@
     <string name="settings_close">Close</string>
     <string name="settings_reset">Reset calibration</string>
     <string name="open_settings">Open settings</string>
+    <string name="histogram_toggle">Histogram</string>
+    <string name="reset_locks">Reset locks</string>
 </resources>
