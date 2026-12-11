@@ -25,7 +25,6 @@ data class ExposureState(
     /** Most recently touched first; always contains all three parameters. */
     val recency: List<Param> = listOf(Param.APERTURE, Param.ISO, Param.SHUTTER),
     val mode: MeterMode = MeterMode.CAMERA,
-    val baseIso: Int = 100,
     val measuredEv100: Double? = null,
     val manualEv100: Double = 12.0,
     val outOfRange: Boolean = false,

@@ -14,7 +14,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - New launcher icon: a circular exposure gauge over a camera.
-- The reset action moved into the settings sheet.
+- The reset action was removed; the base ISO setting now only defines the ISO the
+  app starts with.
 - The wheels now behave like a mechanical exposure calculator: exactly two drums
   hold the values you set and the third is computed from the measured EV. Turning
   the computed drum fixes it and hands the free slot to the drum that has not been

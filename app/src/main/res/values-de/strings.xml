@@ -53,7 +53,7 @@
     <string name="settings_calibration_summary">Versatz %1$s EV</string>
     <string name="settings_calibration_hint">Positive Werte hellen die Messung auf, negative dunkeln sie ab.</string>
     <string name="settings_base_iso">Basis-ISO</string>
-    <string name="settings_base_iso_hint">ISO, das die Zurücksetzen-Taste wiederherstellt.</string>
+    <string name="settings_base_iso_hint">ISO beim Start der App; wirkt beim nächsten Start.</string>
     <string name="settings_stamp">Einstellungen auf dem Foto abdrucken</string>
     <string name="settings_about">Über</string>
     <string name="settings_version">Version %1$s</string>
@@ -61,6 +61,5 @@
     <string name="settings_reset">Korrektur zurücksetzen</string>
     <string name="open_settings">Einstellungen</string>
     <string name="histogram_toggle">Histogramm</string>
-    <string name="reset_locks">Messgerät zurücksetzen</string>
     <string name="switch_camera">Kamera wechseln</string>
 </resources>

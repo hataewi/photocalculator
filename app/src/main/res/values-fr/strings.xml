@@ -53,7 +53,7 @@
     <string name="settings_calibration_summary">décalage de %1$s EV</string>
     <string name="settings_calibration_hint">Les valeurs positives éclaircissent la mesure, les négatives l\'assombrissent.</string>
     <string name="settings_base_iso">ISO de base</string>
-    <string name="settings_base_iso_hint">ISO restauré par le bouton de réinitialisation.</string>
+    <string name="settings_base_iso_hint">ISO au démarrage de l\'application ; appliqué au prochain lancement.</string>
     <string name="settings_stamp">Imprimer les réglages sur la photo</string>
     <string name="settings_about">À propos</string>
     <string name="settings_version">Version %1$s</string>
@@ -61,6 +61,5 @@
     <string name="settings_reset">Réinitialiser le calibrage</string>
     <string name="open_settings">Réglages</string>
     <string name="histogram_toggle">Histogramme</string>
-    <string name="reset_locks">Réinitialiser le posemètre</string>
     <string name="switch_camera">Changer de caméra</string>
 </resources>

@@ -46,7 +46,7 @@ class MeterSession(
     private val prefs: AppPrefs,
 ) {
 
-    var exposure by mutableStateOf(ExposureState(baseIso = prefs.baseIso))
+    var exposure by mutableStateOf(ExposureState(iso = Stops.closestIso(prefs.baseIso)))
         private set
 
     var reading by mutableStateOf<CameraReading?>(null)
@@ -176,15 +176,6 @@ class MeterSession(
     fun setIso(value: Int) = rotate(exposure.withIso(value))
 
     /** Back to the camera-style default: the shutter is computed and the base ISO returns. */
-    fun clearLocks() {
-        exposure = exposure.copy(
-            freeParam = Param.SHUTTER,
-            recency = ExposureState.DEFAULT_RECENCY,
-            iso = Stops.closestIso(prefs.baseIso),
-        )
-        recompute(force = true)
-    }
-
     private fun rotate(updated: ExposureState) {
         val ev = updated.effectiveEv100
         exposure = if (ev != null) ExposureRules.applyMeasurement(updated, ev) else updated
@@ -196,7 +187,6 @@ class MeterSession(
     }
 
     fun refreshFromPrefs() {
-        exposure = exposure.copy(baseIso = prefs.baseIso)
         recompute(force = true)
     }
 

@@ -53,7 +53,7 @@
     <string name="settings_calibration_summary">desplazamiento de %1$s EV</string>
     <string name="settings_calibration_hint">Los valores positivos aclaran la medición, los negativos la oscurecen.</string>
     <string name="settings_base_iso">ISO base</string>
-    <string name="settings_base_iso_hint">ISO que restaura el botón de reinicio.</string>
+    <string name="settings_base_iso_hint">ISO con el que arranca la aplicación; se aplica al siguiente inicio.</string>
     <string name="settings_stamp">Imprimir ajustes en la foto</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_version">Versión %1$s</string>
@@ -61,6 +61,5 @@
     <string name="settings_reset">Restablecer calibración</string>
     <string name="open_settings">Ajustes</string>
     <string name="histogram_toggle">Histograma</string>
-    <string name="reset_locks">Reiniciar el fotómetro</string>
     <string name="switch_camera">Cambiar cámara</string>
 </resources>

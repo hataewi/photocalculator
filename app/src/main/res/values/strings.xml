@@ -67,7 +67,7 @@
     <string name="settings_calibration_summary">%1$s EV offset</string>
     <string name="settings_calibration_hint">Positive values brighten the measurement, negative values darken it.</string>
     <string name="settings_base_iso">Base ISO</string>
-    <string name="settings_base_iso_hint">ISO the reset button brings back.</string>
+    <string name="settings_base_iso_hint">ISO the app starts with; changing it applies on the next launch.</string>
     <string name="settings_stamp">Stamp settings on saved photo</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %1$s</string>
@@ -75,6 +75,5 @@
     <string name="settings_reset">Reset calibration</string>
     <string name="open_settings">Open settings</string>
     <string name="histogram_toggle">Histogram</string>
-    <string name="reset_locks">Reset meter</string>
     <string name="switch_camera">Switch camera</string>
 </resources>
