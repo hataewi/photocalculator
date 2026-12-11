@@ -55,10 +55,30 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew --no-daemon :app:assembleRelease
 
+      - name: Extract release notes
+        run: |
+          python3 - <<'PY' > release-notes.md
+          import os, pathlib, re
+
+          tag = os.environ.get("GITHUB_REF_NAME", "")
+          version = tag[1:] if tag.startswith("v") else tag
+          text = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          match = re.search(
+              r"^## \[" + re.escape(version) + r"\][^\n]*\n(.*?)(?=^## \[|\Z)",
+              text,
+              re.S | re.M,
+          )
+          if not match:
+              print(f"No section for {version or tag!r} in CHANGELOG.md - publishing the whole file.")
+              print(text.strip())
+          else:
+              print(match.group(1).strip())
+          PY
+          cat release-notes.md
+
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
           files: app/build/outputs/apk/release/app-release.apk
-          generate_release_notes: true
-          body_path: CHANGELOG.md
+          body_path: release-notes.md
           fail_on_unmatched_files: true
