@@ -289,15 +289,18 @@ class MeterSession(
 
     private fun recompute(force: Boolean = false) {
         val raw = measuredEv() ?: return
+        // Only the camera stream needs smoothing; the light sensor is already
+        // median-filtered and updates rarely, so its value is applied as is.
+        val instant = force || exposure.mode != MeterMode.CAMERA
         val previous = smoothedEv
-        val ev = if (previous == null) raw else previous + (raw - previous) * SMOOTHING
+        val ev = if (instant || previous == null) raw else previous + (raw - previous) * SMOOTHING
         smoothedEv = ev
         exposure = exposure.copy(measuredEv100 = ev)
 
         // The wheels must not jitter with every frame, so the parameters only move
         // once the smoothed measurement leaves a small dead band.
         val applied = lastAppliedEv
-        if (force || applied == null || abs(ev - applied) >= EV_DEADBAND) {
+        if (instant || applied == null || abs(ev - applied) >= EV_DEADBAND) {
             lastAppliedEv = ev
             exposure = ExposureRules.applyMeasurement(exposure, ev)
         }
@@ -305,7 +308,8 @@ class MeterSession(
 
     private fun measuredEv(): Double? = when (exposure.mode) {
         MeterMode.CAMERA -> reading?.ev100?.let { it + prefs.calibrationEv }
-        MeterMode.AMBIENT -> lux?.let { ExposureMath.luxToEv(it.toDouble()) + prefs.calibrationEv }
+        MeterMode.AMBIENT -> lux?.takeIf { it > 0.5f }
+            ?.let { ExposureMath.luxToEv(it.toDouble()) + prefs.calibrationEv }
         MeterMode.MANUAL -> exposure.manualEv100
     }
 

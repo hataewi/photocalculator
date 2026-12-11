@@ -35,7 +35,8 @@ data class ExposureState(
     val isBalanced: Boolean
         get() = deviationEv?.let { kotlin.math.abs(it) < 0.17 } == true
 
-    fun withMode(mode: MeterMode): ExposureState = copy(mode = mode, locked = emptySet())
+    fun withMode(mode: MeterMode): ExposureState =
+        copy(mode = mode, locked = emptySet(), measuredEv100 = null)
 }
 
 /**
@@ -49,7 +50,7 @@ object ExposureRules {
     fun applyMeasurement(state: ExposureState, ev100: Double?): ExposureState {
         if (ev100 == null) return state
         // All three parameters pinned: nothing to solve, the deviation tells the story.
-        if (state.locked.size >= 3) return state
+        if (state.locked.size >= 3) return state.copy(outOfRange = false)
         val solved = when {
             state.locked.size >= 2 -> solveFromTwoLocks(state, ev100)
             else -> solveAuto(state, ev100)

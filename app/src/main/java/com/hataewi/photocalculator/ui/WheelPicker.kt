@@ -59,11 +59,16 @@ fun WheelPicker(
 
     // Wheel -> state. The first emission is skipped: a restored scroll position
     // (configuration change) must not pin a parameter before the wheel has been
-    // aligned with the current exposure state.
+    // aligned with the current exposure state. Programmatic scrolls are skipped
+    // too, otherwise every meter update would look like a user selection.
     var settled by remember { mutableStateOf(false) }
+    var lastProgrammaticScroll by remember { mutableStateOf(0L) }
     LaunchedEffect(centredIndex) {
         if (!settled) {
             settled = true
+            return@LaunchedEffect
+        }
+        if (System.currentTimeMillis() - lastProgrammaticScroll < PROGRAMMATIC_WINDOW_MS) {
             return@LaunchedEffect
         }
         if (centredIndex != index) onSelected(centredIndex)
@@ -72,6 +77,7 @@ fun WheelPicker(
     // State -> wheel, but never while the user is scrolling.
     LaunchedEffect(index) {
         if (!listState.isScrollInProgress && centredIndex != index) {
+            lastProgrammaticScroll = System.currentTimeMillis()
             listState.scrollToItem(index)
         }
     }
@@ -102,3 +108,6 @@ fun WheelPicker(
         }
     }
 }
+
+/** How long after a programmatic scroll a wheel ignores its own position changes. */
+private const val PROGRAMMATIC_WINDOW_MS = 350L

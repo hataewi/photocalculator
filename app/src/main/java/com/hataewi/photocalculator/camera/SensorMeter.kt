@@ -33,6 +33,9 @@ class SensorMeter(context: Context) : SensorEventListener {
 
     override fun onSensorChanged(event: SensorEvent) {
         val lux = event.values.firstOrNull() ?: return
+        // Some devices (and the emulator) report 0 lx when the sensor is not
+        // covered by data yet; feeding that into the meter would produce a -11 EV scene.
+        if (lux < MIN_LUX) return
         window.addLast(lux)
         while (window.size > 5) window.removeFirst()
         val sorted = window.sorted()
@@ -40,4 +43,8 @@ class SensorMeter(context: Context) : SensorEventListener {
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    private companion object {
+        const val MIN_LUX = 0.5f
+    }
 }
