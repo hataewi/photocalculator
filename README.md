@@ -23,7 +23,8 @@
 - **Live reflected-light meter.** The camera's own auto-exposure (`SENSOR_EXPOSURE_TIME`, `SENSOR_SENSITIVITY`) is converted to EV<sub>100</sub> in real time, with a frame-brightness fallback on devices that expose no AE result.
 - **Incident meter.** The ambient light sensor gives an EV reading in lux-based mode, for the classic incident measurement.
 - **Manual mode.** Type the EV yourself when there is nothing to meter.
-- **Three parameter wheels.** Shutter, aperture and ISO sit on vertical drums under labelled headers; turning a drum pins that value and the app solves the rest on every meter update. The lock icon in each header pins a parameter without touching its value.
+- **Three parameter wheels.** Shutter, aperture and ISO sit on vertical drums under labelled headers. Exactly two drums hold the values you set, the third is computed from the measured EV: turn the computed drum and it is pinned, while the drum that has not been turned for the longest time starts being computed and spins to the matching value - the way a mechanical exposure calculator works. Tapping a header moves the computed slot there.
+- **Front or back camera.** One button above the shutter drum flips the lens; the aperture of the active camera is picked up automatically.
 - **Simulated frame.** Freeze a frame, turn the drums, and see the result as if the exposure had been made differently - the histogram is recomputed from the simulated image.
 - **Histogram.** 256-bin luminance histogram of the live analysis stream, log-scaled, one tap away in the colour-temperature bar.
 - **Colour temperature.** Grey-world estimate of the scene illuminant with McCamy's formula, shown in kelvin.
@@ -86,16 +87,19 @@ ISO = 100 · N² / (t · 2^EV100)
 | Ambient sensor | `log2(lux / 2.5) + calibration` | Classic incident measurement |
 | Manual | user-supplied EV | For when nothing else applies |
 
-### Locks
+### The drums
 
-| Pinned | Result |
+Exactly one parameter is computed at a time; the other two keep the values you set.
+
+| You do | What happens |
 |---|---|
-| 2 parameters | the third is solved exactly and snapped to the nearest 1/3 stop |
-| 1 parameter | the pinned value survives meter updates; the app solves the others (a pinned shutter solves ISO, for example) |
-| 0 parameters | aperture stays, base ISO is used and the shutter is solved; ISO walks in whole stops when the shutter leaves the physical range |
-| 3 parameters | nothing changes; the app shows the signed deviation in EV |
+| Turn the computed drum | it is pinned at the chosen stop; the drum least recently turned becomes computed and spins to the matching value |
+| Touch the computed drum | it is pinned at once, before the value changes, and the next drum starts being computed |
+| Tap a header | the computed slot moves to that drum |
+| Turn a pinned drum | only that value changes; the computed drum follows |
+| The computed value leaves the scale | it is clamped to the nearest stop and flagged as out of range |
 
-The deviation is signed the photographer's way: `+1 EV` means the current settings are one stop **brighter** than the scene, `−1 EV` one stop darker. Values outside the 1/8000 - 30 s range are clamped and flagged.
+The deviation is signed the photographer's way: +1 EV means the current settings are one stop **brighter** than the scene, -1 EV one stop darker. Shutter values outside 1/8000 - 30 s are clamped to the ends of the scale.
 
 ### Simulated frame
 
@@ -183,7 +187,8 @@ Release builds are signed from four repository secrets (`SIGNING_KEY_BASE64`, `S
 **PhotoCalculator** - экспонометр и калькулятор экспозиции для Android.
 
 - Живой замер по камере (реальные значения автоэкспозиции) или по датчику освещённости, плюс ручной ввод EV.
-- Замки на диафрагму, выдержку и ISO: фиксируете один параметр или пару - остальные подбираются.
+- Три барабана: выдержка, диафрагма и ISO. Два значения фиксированы, третье вычисляется по замеру; крутите вычисляемый - он фиксируется, а свободным становится тот, что дольше всех не трогали.
+- Переключение на фронтальную камеру одной кнопкой над выдержкой.
 - «Стоп-кадр»: заморозить кадр и посмотреть, как он выглядит при других настройках.
 - Гистограмма и цветовая температура в реальном времени.
 - Сохранение кадра с параметрами и геопозицией в EXIF.

@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-11
 
 ### Added
 
@@ -25,6 +25,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - The computed drum only moves when the solved stop changes, so it tracks the
   meter without jitter between neighbouring values.
 - Column headers are larger (14sp) and still fit every translated label.
+- Switching between reflected, incident and manual no longer rearranges the
+  drums: the mode only changes where the measurement comes from.
+- The launcher label wraps between the two words instead of splitting the
+  last letter onto its own line.
 
 ### Fixed
 
@@ -69,3 +73,5 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 [0.1.0]: https://github.com/hataewi/photocalculator/releases/tag/v0.1.0
 
 [0.2.0]: https://github.com/hataewi/photocalculator/releases/tag/v0.2.0
+
+[0.3.0]: https://github.com/hataewi/photocalculator/releases/tag/v0.3.0
