@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-11
 
 ### Changed
 
@@ -36,3 +36,5 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - GitHub Actions CI (tests, lint, debug APK) and a tag-driven release workflow.
 
 [0.1.0]: https://github.com/hataewi/photocalculator/releases/tag/v0.1.0
+
+[0.2.0]: https://github.com/hataewi/photocalculator/releases/tag/v0.2.0
