@@ -49,7 +49,7 @@ The screenshots were taken on the Android emulator, so the "scene" is the emulat
 
 ## Install
 
-**From a release:** download `app-release.apk` (or `app-debug.apk`) from [Releases](https://github.com/hataewi/photocalculator/releases) and sideload it. Android 10 (API 29) or newer is required.
+**From a release:** download `app-release.apk` (about 3 MB, minified) from [Releases](https://github.com/hataewi/photocalculator/releases) and sideload it. Android 10 (API 29) or newer is required.
 
 **From source:**
 
@@ -174,7 +174,7 @@ The `meter/` package has no Android dependencies and is covered by JVM unit test
 
 CI runs the same three commands on every push and pull request.
 
-Release builds are signed from four repository secrets (`SIGNING_KEY_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`); without them the release workflow falls back to a debug-signed APK so the release still completes.
+Release builds are signed with a dedicated key that lives only in the repository secrets (`SIGNING_KEY_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`), so a new release installs over the previous one. Without the secrets the workflow still completes with a debug-signed APK, which cannot be installed over a release build.
 
 ## License
 

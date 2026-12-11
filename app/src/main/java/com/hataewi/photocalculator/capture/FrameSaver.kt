@@ -3,6 +3,7 @@ package com.hataewi.photocalculator.capture
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -71,7 +72,11 @@ object FrameSaver {
             val exif = ExifInterface(temp.absolutePath)
             data.aperture?.let { exif.setAttribute(ExifInterface.TAG_F_NUMBER, it.toString()) }
             data.shutterSeconds?.let { exif.setAttribute(ExifInterface.TAG_EXPOSURE_TIME, it.toString()) }
-            data.iso?.let { exif.setAttribute(ExifInterface.TAG_ISO_SPEED_RATINGS, it.toString()) }
+            data.iso?.let {
+                // EXIF 2.3 renamed ISOSpeedRatings to PhotographicSensitivity; it is the
+                // same tag id, so writing the modern name stays readable everywhere.
+                exif.setAttribute(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, it.toString())
+            }
             data.ev100?.let {
                 exif.setAttribute(
                     ExifInterface.TAG_USER_COMMENT,
@@ -79,6 +84,13 @@ object FrameSaver {
                 )
             }
             exif.setAttribute(ExifInterface.TAG_SOFTWARE, "PhotoCalculator")
+            // ExifInterface leaves the pixel dimensions at 0 unless told otherwise.
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, bounds)
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                exif.setAttribute(ExifInterface.TAG_PIXEL_X_DIMENSION, bounds.outWidth.toString())
+                exif.setAttribute(ExifInterface.TAG_PIXEL_Y_DIMENSION, bounds.outHeight.toString())
+            }
             data.location?.let { exif.setLatLong(it.latitude, it.longitude) }
             exif.saveAttributes()
             temp.readBytes()

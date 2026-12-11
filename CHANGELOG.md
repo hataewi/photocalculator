@@ -4,6 +4,21 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-11
+
+### Changed
+
+- Release builds are minified and resource-shrunk: the APK went from 20 MB to
+  about 3 MB, with startup profiles kept for a fast cold start.
+- Release APKs are now signed with a dedicated key kept in the repository
+  secrets, so a new release installs over the previous one instead of asking for
+  an uninstall.
+
+### Fixed
+
+- Saved photos now record the pixel dimensions in EXIF and write the ISO through
+  the EXIF 2.3 name, so viewers no longer show a 0x0 image or a missing ISO.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added
@@ -75,3 +90,5 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 [0.2.0]: https://github.com/hataewi/photocalculator/releases/tag/v0.2.0
 
 [0.3.0]: https://github.com/hataewi/photocalculator/releases/tag/v0.3.0
+
+[0.3.1]: https://github.com/hataewi/photocalculator/releases/tag/v0.3.1
