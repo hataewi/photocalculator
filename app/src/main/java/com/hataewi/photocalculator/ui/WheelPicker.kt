@@ -1,9 +1,12 @@
 package com.hataewi.photocalculator.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -15,22 +18,30 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
 /**
  * Vertical wheel picker: the centred item is the active value, neighbours fade out.
- * Scrolling snaps to whole items. External value changes scroll the wheel - with
- * an animation for the computed drum, instantly for the ones the user pinned -
- * unless the user is dragging it at that moment.
+ *
+ * The drum only reports a selection when the *user* has dragged it and the fling
+ * has settled. Programmatic scrolling - the computed drum spinning to a new value -
+ * never looks like a selection, which keeps the locked/free state stable when the
+ * exposure jumps around.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -51,60 +62,76 @@ fun WheelPicker(
     val snapBehavior = rememberSnapFlingBehavior(lazyListState = listState)
     val itemHeightPx = with(LocalDensity.current) { itemHeight.toPx() }
 
-    val centredIndex by remember {
-        derivedStateOf {
-            val offset = listState.firstVisibleItemScrollOffset
-            (listState.firstVisibleItemIndex + if (offset > itemHeightPx / 2f) 1 else 0)
-                .coerceIn(0, labels.lastIndex)
-        }
+    fun centreIndex(): Int {
+        val offset = listState.firstVisibleItemScrollOffset
+        return (listState.firstVisibleItemIndex + if (offset > itemHeightPx / 2f) 1 else 0)
+            .coerceIn(0, labels.lastIndex)
     }
 
-    // Wheel -> state. The first emission is skipped (a restored scroll position must
-    // not pin a parameter), and so is every scroll the app itself started.
-    var settled by remember { mutableStateOf(false) }
-    var programmatic by remember { mutableStateOf(false) }
-    LaunchedEffect(centredIndex) {
-        if (!settled) {
-            settled = true
-            return@LaunchedEffect
-        }
-        if (programmatic) return@LaunchedEffect
-        if (centredIndex != index) onSelected(centredIndex)
-    }
+    val centred by remember { derivedStateOf { centreIndex() } }
+    var dragging by remember { mutableStateOf(false) }
+    var dragEnded by remember { mutableStateOf(0) }
+    val latestIndex by rememberUpdatedState(index)
 
-    // State -> wheel, but never while the user is scrolling.
+    // State -> wheel. Waits for any user gesture and fling to finish first.
     LaunchedEffect(index, animate) {
-        if (listState.isScrollInProgress || centredIndex == index) return@LaunchedEffect
-        programmatic = true
-        try {
-            if (animate) listState.animateScrollToItem(index) else listState.scrollToItem(index)
-        } finally {
-            programmatic = false
-        }
+        if (centred == index) return@LaunchedEffect
+        snapshotFlow { dragging || listState.isScrollInProgress }.first { !it }
+        if (dragging || centred == index) return@LaunchedEffect
+        if (animate) listState.animateScrollToItem(index) else listState.scrollToItem(index)
     }
 
-    LazyColumn(
-        state = listState,
-        flingBehavior = snapBehavior,
-        modifier = modifier.height(itemHeight * visibleItems),
-        contentPadding = PaddingValues(vertical = itemHeight * (visibleItems / 2)),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    // A finished drag is the only source of user selections: wait for the snap
+    // animation to settle, then report the item that ended up in the centre.
+    LaunchedEffect(dragEnded) {
+        if (dragEnded == 0) return@LaunchedEffect
+        snapshotFlow { listState.isScrollInProgress }.first { !it }
+        val target = centreIndex()
+        if (target != latestIndex) onSelected(target)
+    }
+
+    Box(
+        modifier = modifier
+            .height(itemHeight * visibleItems)
+            .pointerInput(labels.size) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    dragging = true
+                    var moved = false
+                    var pressed = true
+                    while (pressed) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.any { it.positionChange().y != 0f }) moved = true
+                        pressed = event.changes.any { it.pressed }
+                    }
+                    dragging = false
+                    if (moved) dragEnded++
+                }
+            },
     ) {
-        itemsIndexed(labels) { itemIndex, label ->
-            val distance = abs(itemIndex - centredIndex)
-            val selected = distance == 0
-            Box(
-                modifier = Modifier.height(itemHeight),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    color = if (selected) selectedColor else idleColor.copy(
-                        alpha = (1f - distance * 0.22f).coerceIn(0.12f, 0.8f),
-                    ),
-                    fontSize = if (selected) 23.sp else 16.sp,
-                    fontFamily = FontFamily.Monospace,
-                )
+        LazyColumn(
+            state = listState,
+            flingBehavior = snapBehavior,
+            modifier = Modifier.fillMaxHeight(),
+            contentPadding = PaddingValues(vertical = itemHeight * (visibleItems / 2)),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            itemsIndexed(labels) { itemIndex, label ->
+                val distance = abs(itemIndex - centred)
+                val selected = distance == 0
+                Box(
+                    modifier = Modifier.height(itemHeight),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) selectedColor else idleColor.copy(
+                            alpha = (1f - distance * 0.22f).coerceIn(0.12f, 0.8f),
+                        ),
+                        fontSize = if (selected) 23.sp else 16.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
             }
         }
     }

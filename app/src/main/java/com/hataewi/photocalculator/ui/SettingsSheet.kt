@@ -53,6 +53,7 @@ import java.util.Locale
 fun SettingsSheet(
     prefs: AppPrefs,
     onPrefsChanged: () -> Unit,
+    onResetMeter: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -167,6 +168,9 @@ fun SettingsSheet(
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 4.dp),
             )
+            TextButton(onClick = onResetMeter) {
+                Text(stringResource(R.string.reset_locks))
+            }
 
             HorizontalDivider(color = Outline, modifier = Modifier.padding(vertical = 12.dp))
 

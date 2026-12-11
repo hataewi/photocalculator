@@ -6,8 +6,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A camera-switch button above the shutter drum flips between the back and the
+  front camera; a device without a usable selfie camera falls back automatically.
+
 ### Changed
 
+- New launcher icon: a circular exposure gauge over a camera.
+- The reset action moved into the settings sheet.
 - The wheels now behave like a mechanical exposure calculator: exactly two drums
   hold the values you set and the third is computed from the measured EV. Turning
   the computed drum fixes it and hands the free slot back to the drum you turned
@@ -16,10 +23,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - The computed drum only moves when the solved stop changes, so it tracks the
   meter without jitter between neighbouring values.
 - Column headers are larger (14sp) and still fit every translated label.
-- The reset button returns to the automatic shutter and the configured base ISO.
 
 ### Fixed
 
+- A drum could flip between locked and computed on its own when the exposure
+  jumped sharply: the wheel is now only read after a real drag finishes, so the
+  computed drum spinning to a new value can never look like a selection.
 - A photo saved with the geotag option could end up without a position when the
   phone had no cached fix; the app now requests a single fresh location with a
   four-second timeout before writing EXIF.

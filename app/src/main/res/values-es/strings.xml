@@ -62,4 +62,5 @@
     <string name="open_settings">Ajustes</string>
     <string name="histogram_toggle">Histograma</string>
     <string name="reset_locks">Reiniciar el fotómetro</string>
+    <string name="switch_camera">Cambiar cámara</string>
 </resources>

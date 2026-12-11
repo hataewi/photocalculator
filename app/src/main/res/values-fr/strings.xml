@@ -62,4 +62,5 @@
     <string name="open_settings">Réglages</string>
     <string name="histogram_toggle">Histogramme</string>
     <string name="reset_locks">Réinitialiser le posemètre</string>
+    <string name="switch_camera">Changer de caméra</string>
 </resources>

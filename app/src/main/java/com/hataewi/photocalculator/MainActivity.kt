@@ -119,6 +119,7 @@ fun AppRoot(prefs: AppPrefs) {
         SettingsSheet(
             prefs = prefs,
             onPrefsChanged = { session.refreshFromPrefs() },
+            onResetMeter = { session.clearLocks() },
             onDismiss = { showSettings = false },
         )
     }

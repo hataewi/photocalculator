@@ -76,4 +76,5 @@
     <string name="open_settings">Open settings</string>
     <string name="histogram_toggle">Histogram</string>
     <string name="reset_locks">Reset meter</string>
+    <string name="switch_camera">Switch camera</string>
 </resources>

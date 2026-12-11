@@ -66,6 +66,7 @@ class CameraController(
     var onReading: ((CameraReading) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
     var onDeviceAperture: ((Float) -> Unit)? = null
+    var onLensChanged: ((Boolean) -> Unit)? = null
 
     private val analysisExecutor = Executors.newSingleThreadExecutor()
     private val captureExecutor = Executors.newSingleThreadExecutor()
@@ -74,6 +75,7 @@ class CameraController(
     private var cameraProvider: ProcessCameraProvider? = null
     private var imageCapture: ImageCapture? = null
     private var started = false
+    private var useFrontLens = false
 
     private var aeEv: Double? = null
     private var aeIso: Int? = null
@@ -134,9 +136,29 @@ class CameraController(
         )
     }
 
+    /** Flips between the back and the front camera. */
+    fun switchLens() {
+        val provider = cameraProvider ?: return
+        val target = !useFrontLens
+        useFrontLens = target
+        val result = runCatching { bind(provider) }
+        if (result.isFailure) {
+            // A device without a usable selfie camera falls back to the main one.
+            useFrontLens = !target
+            runCatching { bind(provider) }
+            report(result.exceptionOrNull() ?: IllegalStateException("camera switch failed"))
+        }
+        onLensChanged?.invoke(useFrontLens)
+    }
+
     private fun bind(provider: ProcessCameraProvider) {
         cameraProvider = provider
-        val selector = CameraSelector.DEFAULT_BACK_CAMERA
+        runCatching { provider.unbindAll() }
+        val selector = if (useFrontLens) {
+            CameraSelector.DEFAULT_FRONT_CAMERA
+        } else {
+            CameraSelector.DEFAULT_BACK_CAMERA
+        }
 
         val captureCallback = object : CameraCaptureSession.CaptureCallback() {
             override fun onCaptureCompleted(

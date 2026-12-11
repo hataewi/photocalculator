@@ -63,6 +63,10 @@ class MeterSession(
 
     var cameraError by mutableStateOf<String?>(null)
 
+    /** True while the front camera is in use. */
+    var frontCamera by mutableStateOf(false)
+        private set
+
     var frozen by mutableStateOf<CapturedFrame?>(null)
         private set
 
@@ -101,6 +105,7 @@ class MeterSession(
                 }
             }
         }
+        controller.onLensChanged = { front -> main.post { frontCamera = front } }
         controller.start()
         camera = controller
 
@@ -124,6 +129,12 @@ class MeterSession(
         cameraError = null
         detach()
         attach(preview, owner)
+    }
+
+    /** Flips between the back and the front camera. */
+    fun toggleCamera() {
+        cameraError = null
+        camera?.switchLens()
     }
 
     fun dismissMessage() {

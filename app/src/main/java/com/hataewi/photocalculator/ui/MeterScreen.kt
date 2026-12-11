@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,9 +46,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -420,12 +422,14 @@ private fun ControlPanel(
             modifier = Modifier.fillMaxWidth().height(54.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = session::clearLocks) {
-                Icon(
-                    Icons.Filled.Refresh,
-                    contentDescription = stringResource(R.string.reset_locks),
-                    tint = TextMuted.copy(alpha = 0.75f),
-                    modifier = Modifier.size(19.dp),
+            val cameraLabel = stringResource(R.string.switch_camera)
+            IconButton(
+                onClick = session::toggleCamera,
+                modifier = Modifier.semantics { contentDescription = cameraLabel },
+            ) {
+                CameraSwitchGlyph(
+                    tint = if (session.frontCamera) Accent else TextMuted.copy(alpha = 0.8f),
+                    modifier = Modifier.size(23.dp),
                 )
             }
             Text(
@@ -668,6 +672,54 @@ private fun DownloadGlyph(tint: Color) {
             tint,
             Offset(3.dp.toPx(), size.height * 0.82f),
             Offset(size.width - 3.dp.toPx(), size.height * 0.82f),
+            stroke,
+            StrokeCap.Round,
+        )
+    }
+}
+
+@Composable
+private fun CameraSwitchGlyph(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val stroke = 1.5.dp.toPx()
+        val w = size.width
+        val h = size.height
+        val bodyTop = h * 0.44f
+        val bodyHeight = h * 0.48f
+
+        // Camera body.
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.05f, bodyTop),
+            size = Size(w * 0.72f, bodyHeight),
+            cornerRadius = CornerRadius(h * 0.09f, h * 0.09f),
+            style = Stroke(stroke),
+        )
+        // Viewfinder hump, kept on the left so the arrow has room.
+        drawLine(tint, Offset(w * 0.18f, bodyTop), Offset(w * 0.24f, h * 0.33f), stroke)
+        drawLine(tint, Offset(w * 0.24f, h * 0.33f), Offset(w * 0.42f, h * 0.33f), stroke)
+        drawLine(tint, Offset(w * 0.42f, h * 0.33f), Offset(w * 0.48f, bodyTop), stroke)
+        // Lens.
+        drawCircle(
+            color = tint,
+            radius = h * 0.13f,
+            center = Offset(w * 0.41f, bodyTop + bodyHeight * 0.52f),
+            style = Stroke(stroke),
+        )
+        // Rotation arrow in the top-right corner.
+        drawArc(
+            color = tint,
+            startAngle = 110f,
+            sweepAngle = 250f,
+            useCenter = false,
+            topLeft = Offset(w * 0.63f, h * 0.04f),
+            size = Size(w * 0.30f, h * 0.30f),
+            style = Stroke(stroke, cap = StrokeCap.Round),
+        )
+        drawLine(
+            tint,
+            Offset(w * 0.83f, h * 0.10f),
+            Offset(w * 0.90f, h * 0.22f),
             stroke,
             StrokeCap.Round,
         )
