@@ -33,6 +33,14 @@ data class ExposureState(
     val locked: Set<Param>
         get() = Param.values().toSet() - freeParam
 
+    /** The value currently shown by the computed drum. */
+    val freeValue: Any
+        get() = when (freeParam) {
+            Param.SHUTTER -> shutter
+            Param.APERTURE -> aperture
+            Param.ISO -> iso
+        }
+
     /** EV the app works with right now. */
     val effectiveEv100: Double?
         get() = when (mode) {
@@ -106,6 +114,16 @@ data class ExposureState(
  * whole behaviour is unit-testable without Android.
  */
 object ExposureRules {
+
+    /**
+     * True when [solved] differs from [previous] in anything except the measured EV.
+     * The out-of-range flag counts: it can flip while the computed drum stays on the
+     * same end stop, and the badge has to follow.
+     */
+    fun settingChanged(previous: ExposureState, solved: ExposureState): Boolean =
+        previous.freeParam != solved.freeParam ||
+            previous.freeValue != solved.freeValue ||
+            previous.outOfRange != solved.outOfRange
 
     fun applyMeasurement(state: ExposureState, ev100: Double?): ExposureState {
         if (ev100 == null) return state

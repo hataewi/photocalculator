@@ -91,6 +91,42 @@ class ExposureRulesTest {
     }
 
     @Test
+    fun `out of range flag clears while the computed drum stays on the same end stop`() {
+        val beyond = ExposureRules.applyMeasurement(base, 16.0)
+        assertTrue(beyond.outOfRange)
+        assertEquals(Stops.minShutter, beyond.shutter, 1e-12)
+        // 15.83 EV needs about 1/7400 s: inside the scale, but still closest to 1/8000.
+        val back = ExposureRules.applyMeasurement(beyond, 15.83)
+        assertFalse(back.outOfRange)
+        assertEquals(beyond.shutter, back.shutter, 0.0)
+        assertTrue(ExposureRules.settingChanged(beyond, back))
+    }
+
+    @Test
+    fun `out of range flag appears without the computed drum moving`() {
+        val inside = ExposureRules.applyMeasurement(base, 15.83)
+        assertFalse(inside.outOfRange)
+        val beyond = ExposureRules.applyMeasurement(inside, 16.0)
+        assertTrue(beyond.outOfRange)
+        assertEquals(inside.shutter, beyond.shutter, 0.0)
+        assertTrue(ExposureRules.settingChanged(inside, beyond))
+    }
+
+    @Test
+    fun `setting change ignores the measured value alone`() {
+        val solved = ExposureRules.applyMeasurement(base, 12.0)
+        val sameWithNewEv = solved.copy(measuredEv100 = 12.04)
+        assertFalse(ExposureRules.settingChanged(solved, sameWithNewEv))
+    }
+
+    @Test
+    fun `free value follows the computed drum`() {
+        assertEquals(base.shutter, base.freeValue)
+        assertEquals(base.aperture, base.selectFree(Param.APERTURE).freeValue)
+        assertEquals(base.iso, base.selectFree(Param.ISO).freeValue)
+    }
+
+    @Test
     fun `switching mode keeps the drum layout and the values`() {
         val state = base.withIso(400).selectFree(Param.APERTURE)
         val switched = state.withMode(MeterMode.AMBIENT)

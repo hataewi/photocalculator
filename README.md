@@ -26,7 +26,7 @@
 - **Three parameter wheels.** Shutter, aperture and ISO sit on vertical drums under labelled headers. Exactly two drums hold the values you set, the third is computed from the measured EV: turn the computed drum and it is pinned, while the drum that has not been turned for the longest time starts being computed and spins to the matching value - the way a mechanical exposure calculator works. Tapping a header moves the computed slot there.
 - **Front or back camera.** One button above the shutter drum flips the lens; the aperture of the active camera is picked up automatically.
 - **Simulated frame.** Freeze a frame, turn the drums, and see the result as if the exposure had been made differently - the histogram is recomputed from the simulated image.
-- **Histogram.** 256-bin luminance histogram of the live analysis stream, log-scaled, one tap away in the colour-temperature bar.
+- **Histogram.** 256-bin luminance histogram of the live analysis stream, or of the simulated frame while it is frozen; log-scaled, one tap away in the colour-temperature bar.
 - **Colour temperature.** Grey-world estimate of the scene illuminant with McCamy's formula, shown in kelvin.
 - **Saving.** Writes a JPEG into `Pictures/PhotoCalculator` with EXIF (`ExposureTime`, `FNumber`, `ISO`, date) and, if you allow it, the GPS position. Optional burned-in settings strip.
 - **Five languages.** English by default, with Russian, French, Spanish and German switchable inside the app (and in the system per-app language settings on Android 13+).
@@ -140,6 +140,7 @@ Translations are maintained by the authors; native-speaker corrections are very 
 |---|---|
 | `CAMERA` | the metering pipeline and the saved frame |
 | `ACCESS_FINE_LOCATION` | optional; only for the GPS tag of a saved photo, requested on the first save |
+| `ACCESS_COARSE_LOCATION` | optional; on Android 12+ it is what the user grants when choosing "Approximate" in that dialog, and the photo then gets a network-based position |
 
 There is no network code in the app: frames are processed on the device, never uploaded, and no analytics are collected. `allowBackup` is left at the Android default, so nothing leaves the device except the photos you explicitly save.
 
@@ -167,7 +168,7 @@ The `meter/` package has no Android dependencies and is covered by JVM unit test
 ## Development
 
 ```bash
-./gradlew :app:testDebugUnitTest   # 32 JVM tests: exposure math, solver, histogram, CCT
+./gradlew :app:testDebugUnitTest   # 36 JVM tests: exposure math, solver, histogram, CCT
 ./gradlew :app:lintDebug           # Android lint, missing translations are errors
 ./gradlew :app:assembleDebug
 ```

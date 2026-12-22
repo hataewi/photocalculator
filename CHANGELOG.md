@@ -4,6 +4,27 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] - 2026-12-22
+
+### Fixed
+
+- The "Out of range" warning now appears and clears as soon as the required
+  exposure crosses the end of the scale, even when the computed drum stays on the
+  same end stop.
+- The frozen-frame histogram is again recomputed from the simulated exposure
+  instead of showing the live camera stream.
+- Granting only approximate location (the "Approximate" choice in the Android 12+
+  permission dialog) is now honoured: the photo gets a network-based position
+  instead of being saved without one.
+- Leaving the screen while a photo was still waiting for a location fix could
+  reject the background save task and crash the app; the save now finishes
+  quietly.
+- The changelog no longer links to a 0.1.0 release that was never published.
+
+### Changed
+
+- Removed unused helpers left over from earlier versions.
+
 ## [0.3.1] - 2026-12-11
 
 ### Changed
@@ -85,10 +106,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   temperature; lint configuration treats missing translations as errors.
 - GitHub Actions CI (tests, lint, debug APK) and a tag-driven release workflow.
 
-[0.1.0]: https://github.com/hataewi/photocalculator/releases/tag/v0.1.0
-
 [0.2.0]: https://github.com/hataewi/photocalculator/releases/tag/v0.2.0
-
 [0.3.0]: https://github.com/hataewi/photocalculator/releases/tag/v0.3.0
-
 [0.3.1]: https://github.com/hataewi/photocalculator/releases/tag/v0.3.1
+[0.3.2]: https://github.com/hataewi/photocalculator/releases/tag/v0.3.2

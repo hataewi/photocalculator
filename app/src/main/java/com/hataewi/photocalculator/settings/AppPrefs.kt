@@ -26,7 +26,7 @@ class AppPrefs(context: Context) {
             prefs.edit().putFloat(KEY_CALIBRATION, value).apply()
         }
 
-    /** ISO the auto-selection starts from. */
+    /** ISO the app starts with; a change applies on the next launch. */
     var baseIso: Int
         get() = prefs.getInt(KEY_BASE_ISO, 100)
         set(value) {

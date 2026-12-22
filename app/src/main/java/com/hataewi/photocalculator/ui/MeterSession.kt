@@ -196,7 +196,7 @@ class MeterSession(
 
     fun setIso(value: Int) = rotate(exposure.withIso(value))
 
-    /** Back to the camera-style default: the shutter is computed and the base ISO returns. */
+    /** Applies a drum change and re-solves the computed drum for the current measurement. */
     private fun rotate(updated: ExposureState) {
         val ev = updated.effectiveEv100
         exposure = if (ev != null) ExposureRules.applyMeasurement(updated, ev) else updated
@@ -265,16 +265,21 @@ class MeterSession(
                 ev100 = exposure.effectiveEv100,
                 location = location,
             )
-            worker.execute {
-                val uri = FrameSaver.save(context, frame, exif, stamp)
-                main.post {
-                    lastSavedUri = uri
-                    message = when {
-                        uri == null -> context.getString(R.string.save_failed)
-                        location != null -> context.getString(R.string.save_success)
-                        else -> context.getString(R.string.save_without_location)
+            if (worker.isShutdown) {
+                // The screen went away while the location fix was pending.
+                onResult(null)
+            } else {
+                worker.execute {
+                    val uri = FrameSaver.save(context, frame, exif, stamp)
+                    main.post {
+                        lastSavedUri = uri
+                        message = when {
+                            uri == null -> context.getString(R.string.save_failed)
+                            location != null -> context.getString(R.string.save_success)
+                            else -> context.getString(R.string.save_without_location)
+                        }
+                        onResult(uri)
                     }
-                    onResult(uri)
                 }
             }
         }
@@ -306,7 +311,7 @@ class MeterSession(
      */
     @SuppressLint("MissingPermission") // guarded by hasLocationPermission()
     private fun resolveLocation(requested: Boolean, onResult: (Location?) -> Unit) {
-        if (!requested || !hasLocationPermission()) {
+        if (!requested || !hasLocationPermission(context)) {
             onResult(null)
             return
         }
@@ -346,13 +351,9 @@ class MeterSession(
         )
     }
 
-    private fun hasLocationPermission(): Boolean =
-        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-
     @SuppressLint("MissingPermission") // guarded by hasLocationPermission()
     private fun lastKnownLocation(): Location? {
-        if (!hasLocationPermission()) return null
+        if (!hasLocationPermission(context)) return null
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
         return runCatching { manager.getLastKnownLocation(LocationManager.GPS_PROVIDER) }.getOrNull()
             ?: runCatching { manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }.getOrNull()
@@ -395,19 +396,14 @@ class MeterSession(
         // something actually changed - recomposition is the expensive part here.
         val reported = (ev * 50.0).roundToInt() / 50.0
         val solved = ExposureRules.applyMeasurement(exposure.copy(measuredEv100 = reported), reported)
-        val moved = solved.freeParam != exposure.freeParam ||
-            freeValue(solved) != freeValue(exposure)
+        // The flag is part of the change test: it can flip while the clamped value
+        // stays on the same end stop.
+        val changed = ExposureRules.settingChanged(exposure, solved)
         val evChanged = lastReportedEv != reported
-        if (!instant && !moved && !evChanged) return
+        if (!instant && !changed && !evChanged) return
 
         lastReportedEv = reported
-        exposure = if (instant || moved) solved else exposure.copy(measuredEv100 = reported)
-    }
-
-    private fun freeValue(state: ExposureState): Any = when (state.freeParam) {
-        Param.SHUTTER -> state.shutter
-        Param.APERTURE -> state.aperture
-        Param.ISO -> state.iso
+        exposure = if (instant || changed) solved else exposure.copy(measuredEv100 = reported)
     }
 
     private fun measuredEv(): Double? = when (exposure.mode) {
@@ -422,3 +418,14 @@ class MeterSession(
         const val LOCATION_TIMEOUT_MS = 4000L
     }
 }
+
+/**
+ * True when the user allowed precise or approximate location. On Android 12+ the
+ * permission dialog lets people pick "Approximate", which grants only the coarse
+ * permission; that is still enough for a network-based position in the EXIF.
+ */
+internal fun hasLocationPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED

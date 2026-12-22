@@ -2,7 +2,6 @@ package com.hataewi.photocalculator.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -43,18 +42,5 @@ fun HistogramView(
                 size = Size(barWidth + 0.6f, height),
             )
         }
-    }
-}
-
-/** Small helper so previews and screenshots can show a stable histogram. */
-@Composable
-fun EmptyHistogram(modifier: Modifier = Modifier) {
-    Canvas(modifier.fillMaxSize().background(Color(0x66000000))) {
-        drawLine(
-            Outline.copy(alpha = 0.5f),
-            Offset(0f, size.height),
-            Offset(size.width, size.height),
-            strokeWidth = 1f,
-        )
     }
 }

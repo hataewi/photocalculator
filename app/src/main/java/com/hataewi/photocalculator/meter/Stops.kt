@@ -59,22 +59,4 @@ object Stops {
 
     fun closestIso(target: Int): Int =
         isos.minBy { abs(ln(it.toDouble() / target.coerceAtLeast(1))) }
-
-    fun nextAperture(current: Float, up: Boolean): Float {
-        val index = apertures.indexOf(current).takeIf { it >= 0 }
-            ?: apertures.indexOf(closestAperture(current.toDouble())).coerceAtLeast(0)
-        return apertures[(index + if (up) 1 else -1).coerceIn(0, apertures.lastIndex)]
-    }
-
-    fun nextShutter(current: Double, up: Boolean): Double {
-        val index = shutters.indexOf(current).takeIf { it >= 0 }
-            ?: shutters.indexOf(closestShutter(current)).coerceAtLeast(0)
-        return shutters[(index + if (up) 1 else -1).coerceIn(0, shutters.lastIndex)]
-    }
-
-    fun nextIso(current: Int, up: Boolean): Int {
-        val index = isos.indexOf(current).takeIf { it >= 0 }
-            ?: isos.indexOf(closestIso(current)).coerceAtLeast(0)
-        return isos[(index + if (up) 1 else -1).coerceIn(0, isos.lastIndex)]
-    }
 }

@@ -2,8 +2,8 @@ package com.hataewi.photocalculator.ui
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.res.Resources
+import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
@@ -64,7 +64,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import com.hataewi.photocalculator.R
 import com.hataewi.photocalculator.capture.FrameSimulator
@@ -99,9 +98,29 @@ fun MeterScreen(
     val snackbar = remember { SnackbarHostState() }
     var showHistogram by remember { mutableStateOf(false) }
 
+    val frozen = session.frozen
+    val previewSource = remember(frozen) { frozen?.bitmap?.let { scaleForSimulation(it) } }
+    // Quantise the gain: a fraction of a stop looks identical, and re-rendering the
+    // whole frame for every meter tick would burn CPU for nothing.
+    val deviationStep = remember(state.deviationEv) {
+        ((state.deviationEv ?: 0.0) * 10.0).roundToInt() / 10.0
+    }
+    val simulated = remember(previewSource, deviationStep) {
+        previewSource?.let { FrameSimulator.apply(it, deviationStep) }
+    }
+    // While a frame is frozen the histogram describes the simulated exposure, not
+    // the live camera stream.
+    val simulatedHistogram = remember(simulated) {
+        simulated?.let { FrameSimulator.histogram(it, step = 4) }
+    }
+
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { granted -> session.savePhoto(granted) { } }
+    ) {
+        // The result reports the requested (fine) permission only; the user may have
+        // chosen "Approximate", which grants coarse location instead.
+        session.savePhoto(hasLocationPermission(context)) { }
+    }
 
     val onShare: () -> Unit = {
         val uri = session.lastSavedUri
@@ -118,10 +137,7 @@ fun MeterScreen(
     }
 
     val onSave: () -> Unit = {
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
+        val granted = hasLocationPermission(context)
         if (granted || prefs.locationAsked) {
             session.savePhoto(granted) { }
         } else {
@@ -144,7 +160,7 @@ fun MeterScreen(
 
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            PreviewContent(session, lifecycleOwner, state, Modifier.fillMaxSize())
+            PreviewContent(session, lifecycleOwner, simulated, Modifier.fillMaxSize())
             FramingOverlay(Modifier.fillMaxSize())
 
             Column(
@@ -205,6 +221,7 @@ fun MeterScreen(
             state = state,
             session = session,
             resources = resources,
+            simulatedHistogram = simulatedHistogram,
             showHistogram = showHistogram,
             onToggleHistogram = { showHistogram = !showHistogram },
             onFreeze = session::toggleFrozen,
@@ -218,20 +235,9 @@ fun MeterScreen(
 private fun PreviewContent(
     session: MeterSession,
     lifecycleOwner: LifecycleOwner?,
-    state: ExposureState,
+    simulated: Bitmap?,
     modifier: Modifier = Modifier,
 ) {
-    val frozen = session.frozen
-    val previewSource = remember(frozen) { frozen?.bitmap?.let { scaleForSimulation(it) } }
-    // Quantise the gain: a fraction of a stop looks identical, and re-rendering the
-    // whole frame for every meter tick would burn CPU for nothing.
-    val deviationStep = remember(state.deviationEv) {
-        ((state.deviationEv ?: 0.0) * 10.0).roundToInt() / 10.0
-    }
-    val simulated = remember(previewSource, deviationStep) {
-        previewSource?.let { FrameSimulator.apply(it, deviationStep) }
-    }
-
     Box(modifier) {
         if (lifecycleOwner != null) {
             AndroidView(
@@ -398,6 +404,7 @@ private fun ControlPanel(
     state: ExposureState,
     session: MeterSession,
     resources: Resources,
+    simulatedHistogram: IntArray?,
     showHistogram: Boolean,
     onToggleHistogram: () -> Unit,
     onFreeze: () -> Unit,
@@ -407,7 +414,7 @@ private fun ControlPanel(
     Column(Modifier.fillMaxWidth().background(PanelColor)) {
         if (showHistogram) {
             HistogramView(
-                bins = session.histogram,
+                bins = simulatedHistogram ?: session.histogram,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(84.dp)
